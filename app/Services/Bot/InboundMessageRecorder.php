@@ -21,7 +21,7 @@ final class InboundMessageRecorder
     {
         [$type, $mediaMeta] = $this->classify($message);
 
-        return TelegramMessage::query()->create([
+        $attributes = [
             'user_id' => $user->id,
             'tg_message_id' => $message['message_id'] ?? null,
             'direction' => MessageDirection::Inbound,
@@ -31,7 +31,19 @@ final class InboundMessageRecorder
             'sent_at' => isset($message['date'])
                 ? Carbon::createFromTimestampUTC((int) $message['date'])
                 : now(),
-        ]);
+        ];
+
+        // The durable inbox may retry a failed /start reply after its inbound
+        // message was already captured. Keep that conversation entry once.
+        if (isset($message['message_id'])) {
+            return TelegramMessage::query()->firstOrCreate([
+                'user_id' => $user->id,
+                'tg_message_id' => $message['message_id'],
+                'direction' => MessageDirection::Inbound,
+            ], $attributes);
+        }
+
+        return TelegramMessage::query()->create($attributes);
     }
 
     /** @return array{0: string, 1: ?array} */

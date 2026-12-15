@@ -21,10 +21,12 @@ class RecoverWorkspace extends Command
     {
         DB::table('telegram_updates')->where('status', 'processing')->where('claimed_at', '<', now()->subMinutes(5))->update(['status' => 'pending']);
         DB::table('telegram_updates')->where('status', 'pending')->where('attempts', '>=', 10)->update(['status' => 'failed', 'updated_at' => now()]);
-        DB::table('telegram_updates')->where('status', 'pending')->orderBy('id')->limit(1000)->get()->each(function ($row) {
-            DB::table('telegram_updates')->where('id', $row->id)->update(['updated_at' => now()]);
-            ProcessTelegramUpdate::dispatch(json_decode($row->payload, true))->onQueue(config('telegram.queues.interactive'));
-        });
+        DB::table('telegram_updates')->where('status', 'pending')
+            ->where(fn ($query) => $query->whereNull('available_at')->orWhere('available_at', '<=', now()))
+            ->orderBy('id')->limit(1000)->get()->each(function ($row) {
+                DB::table('telegram_updates')->where('id', $row->id)->update(['updated_at' => now()]);
+                ProcessTelegramUpdate::dispatch(json_decode($row->payload, true))->onQueue(config('telegram.queues.interactive'));
+            });
         DB::table('direct_message_deliveries')->where('status', 'sending')->where('claimed_at', '<', now()->subMinutes(5))->update(['status' => 'pending', 'available_at' => now()]);
         DB::table('direct_message_deliveries')->where('status', 'pending')->where('attempts', '>=', 3)->update(['status' => 'failed', 'last_error' => 'Recovery retry budget exhausted', 'updated_at' => now()]);
         DB::table('direct_message_deliveries')->where('status', 'pending')->where('available_at', '<=', now())->orderBy('created_at')->limit(1000)->get()->each(fn ($row) => SendDirectMessageJob::dispatch($row->user_id, $row->admin_id ?? 0, $row->text, $row->id)->onQueue(config('telegram.queues.interactive')));
