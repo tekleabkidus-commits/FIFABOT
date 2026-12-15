@@ -46,14 +46,23 @@ final class TelegramRateLimiter
         return (bool) Redis::eval(self::ACQUIRE, 3, 'telegram:rl:paused_until', 'telegram:rl:next', 'telegram:rl:chat:'.($chatId ?? 'none'), (string) $this->clock(), (string) (1000 / $this->rate()), $chatId === null ? '0' : '1');
     }
 
-    public function acquire(int $maxWaitSeconds = 60, ?int $chatId = null): void
+    /** Return a queue delay when a deferred send encounters a global pause. */
+    public function acquire(int $maxWaitSeconds = 60, ?int $chatId = null, bool $deferPause = false): ?int
     {
         $deadline = microtime(true) + $maxWaitSeconds;
         while (! $this->tryAcquire($chatId)) {
+            // Check inside the loop: a different worker can announce flood
+            // control after this worker starts waiting for an ordinary slot.
+            if ($deferPause && ($retryAfter = $this->retryAfter()) > 0) {
+                return $retryAfter;
+            }
             if (microtime(true) >= $deadline) {
                 throw new RuntimeException('Telegram send capacity unavailable');
-            }usleep(50000);
+            }
+            usleep(50000);
         }
+
+        return null;
     }
 
     public function pause(int $seconds): void
@@ -63,6 +72,14 @@ final class TelegramRateLimiter
 
     public function isPaused(): bool
     {
-        return (int) (Redis::get('telegram:rl:paused_until') ?? 0) > $this->clock();
+        return $this->retryAfter() > 0;
+    }
+
+    /** Remaining API flood-control pause, rounded up for a delayed queue retry. */
+    public function retryAfter(): int
+    {
+        $remaining = (int) (Redis::get('telegram:rl:paused_until') ?? 0) - $this->clock();
+
+        return max(0, (int) ceil($remaining / 1000));
     }
 }

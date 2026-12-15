@@ -25,7 +25,7 @@ final class BotMessageSender
         private readonly UserService $users,
     ) {}
 
-    public function sendToUser(User $user, ?string $text, ?MediaFile $media = null, ?array $replyMarkup = null): TelegramResponse
+    public function sendToUser(User $user, ?string $text, ?MediaFile $media = null, ?array $replyMarkup = null, bool $deferRetry = false): TelegramResponse
     {
         if ($user->blocked_bot) {
             return TelegramResponse::failure(403, 'skipped: user has blocked the bot');
@@ -34,11 +34,19 @@ final class BotMessageSender
         if (mb_strlen($text ?? '') > ($media ? 1024 : 4096)) {
             return TelegramResponse::failure(400, 'Rendered message exceeds Telegram length limit');
         }
-        $this->limiter->acquire(chatId: $user->tg_chat_id);
+        $retryAfter = $this->limiter->acquire(chatId: $user->tg_chat_id, deferPause: $deferRetry);
+        if ($retryAfter !== null) {
+            return TelegramResponse::failure(429, 'Telegram flood-control pause is active', $retryAfter);
+        }
         $response = $this->dispatchSend($user->tg_chat_id, $text, $media, $replyMarkup);
 
         if ($response->rateLimited()) {
             $this->limiter->pause($response->retryAfter ?? 3);
+            // Onboarding is retried by the durable inbox job. Do not hold an
+            // interactive worker asleep for Telegram's entire retry_after.
+            if ($deferRetry) {
+                return $response;
+            }
             if (mb_strlen($text ?? '') > ($media ? 1024 : 4096)) {
                 return TelegramResponse::failure(400, 'Rendered message exceeds Telegram length limit');
             }

@@ -71,9 +71,10 @@ it('attaches the main menu keyboard to the welcome when menus exist', function (
 
     $keyboard = fakeTelegram()->lastSentTo(2001)['params']['reply_markup'];
 
-    expect($keyboard['inline_keyboard'])->toHaveCount(2)
-        ->and($keyboard['inline_keyboard'][0][0]['text'])->toContain('Sport')
-        ->and($keyboard['inline_keyboard'][0][1]['text'])->toContain('Casino');
+    expect($keyboard['keyboard'])->toHaveCount(4)
+        ->and($keyboard['keyboard'][0][0]['text'])->toContain('Sport')
+        ->and($keyboard['keyboard'][0][1]['text'])->toContain('Casino')
+        ->and($keyboard['is_persistent'])->toBeTrue();
 });
 
 it('sends welcome media and persists the telegram file_id for reuse', function () {
