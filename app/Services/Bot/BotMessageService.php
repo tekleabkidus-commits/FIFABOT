@@ -91,7 +91,7 @@ final class BotMessageService
      * caption limit, send the image separately then deliver full text with
      * reply buttons. Never truncate a financial code or referral link.
      */
-    public function send(User $user, string $key, array $tokens = [], ?array $markup = null): TelegramResponse
+    public function send(User $user, string $key, array $tokens = [], ?array $markup = null, bool $deferRetry = false): TelegramResponse
     {
         $content = $this->content($key);
         if (! $content['enabled']) {
@@ -104,7 +104,10 @@ final class BotMessageService
 
         if ($media !== null && mb_strlen($body) > 1024) {
             try {
-                $imageResponse = $this->sender->sendToUser($user, null, $media);
+                $imageResponse = $this->sender->sendToUser($user, null, $media, deferRetry: $deferRetry);
+                if ($deferRetry && $imageResponse->retryable()) {
+                    return $imageResponse;
+                }
                 if (! $imageResponse->successful()) {
                     Log::warning('bot.message.media_failed', ['key' => $key, 'media_id' => $media->id]);
                 }
@@ -113,13 +116,13 @@ final class BotMessageService
                 Log::warning('bot.message.media_failed', ['key' => $key, 'media_id' => $media->id]);
             }
 
-            return $this->sender->sendToUser($user, $body, replyMarkup: $markup);
+            return $this->sender->sendToUser($user, $body, replyMarkup: $markup, deferRetry: $deferRetry);
         }
 
         if ($media !== null) {
             try {
-                $result = $this->sender->sendToUser($user, $body, $media, $markup);
-                if ($result->successful()) {
+                $result = $this->sender->sendToUser($user, $body, $media, $markup, deferRetry: $deferRetry);
+                if ($result->successful() || ($deferRetry && $result->retryable())) {
                     return $result;
                 }
             } catch (\Throwable $e) {
@@ -128,7 +131,7 @@ final class BotMessageService
             Log::warning('bot.message.media_failed', ['key' => $key, 'media_id' => $media->id]);
         }
 
-        return $this->sender->sendToUser($user, $body, replyMarkup: $markup);
+        return $this->sender->sendToUser($user, $body, replyMarkup: $markup, deferRetry: $deferRetry);
     }
 
     public function set(string $key, array $fields): void

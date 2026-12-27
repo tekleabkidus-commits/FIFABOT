@@ -24,10 +24,13 @@ class RecoverWorkspace extends Command
     {
         DB::table('telegram_updates')->where('status', 'processing')->where('claimed_at', '<', now()->subMinutes(5))->update(['status' => 'pending', 'updated_at' => now()->subMinutes(self::STILL_QUEUED_MINUTES)]);
         DB::table('telegram_updates')->where('status', 'pending')->where('attempts', '>=', 10)->update(['status' => 'failed', 'updated_at' => now()]);
-        DB::table('telegram_updates')->where('status', 'pending')->where('updated_at', '<=', now()->subMinutes(self::STILL_QUEUED_MINUTES))->orderBy('id')->limit(1000)->get()->each(function ($row) {
-            DB::table('telegram_updates')->where('id', $row->id)->update(['updated_at' => now()]);
-            ProcessTelegramUpdate::dispatch(json_decode($row->payload, true))->onQueue(config('telegram.queues.interactive'));
-        });
+        DB::table('telegram_updates')->where('status', 'pending')
+            ->where('updated_at', '<=', now()->subMinutes(self::STILL_QUEUED_MINUTES))
+            ->where(fn ($query) => $query->whereNull('available_at')->orWhere('available_at', '<=', now()))
+            ->orderBy('id')->limit(1000)->get()->each(function ($row) {
+                DB::table('telegram_updates')->where('id', $row->id)->update(['updated_at' => now()]);
+                ProcessTelegramUpdate::dispatch(json_decode($row->payload, true))->onQueue(config('telegram.queues.interactive'));
+            });
         DB::table('direct_message_deliveries')->where('status', 'sending')->where('claimed_at', '<', now()->subMinutes(5))->update(['status' => 'pending', 'available_at' => now(), 'updated_at' => now()->subMinutes(self::STILL_QUEUED_MINUTES)]);
         DB::table('direct_message_deliveries')->where('status', 'pending')->where('attempts', '>=', 3)->update(['status' => 'failed', 'last_error' => 'Recovery retry budget exhausted', 'updated_at' => now()]);
         DB::table('direct_message_deliveries')->where('status', 'pending')->where('available_at', '<=', now())->where('updated_at', '<=', now()->subMinutes(self::STILL_QUEUED_MINUTES))->orderBy('created_at')->limit(1000)->get()->each(function ($row) {

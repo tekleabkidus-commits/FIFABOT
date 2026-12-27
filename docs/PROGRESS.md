@@ -197,6 +197,34 @@ each batch ends with green tests, a batch report, and a stop for user review.
 - Tests: **310 passed (747 assertions)**.
 - Carried forward: live webhook tunnel test (needs real bot token; instructions in README).
 
+### 2026-12-15 — Start reply delivery recovery
+
+- Confirmed defect: a failed primary welcome or channel-join send returned a
+  failure response that callers ignored, allowing the durable webhook inbox to
+  mark the update processed without delivering the reply.
+- Primary onboarding failures now propagate as a sanitized exception. Network,
+  5xx, and flood-control failures retain pending inbox work for bounded retries;
+  permanent or exhausted failures are recorded as failed. The same welcome
+  service covers `/start`, the persistent Start button, and home/menu navigation.
+- Added nullable `telegram_updates.available_at` and due-time checks in inbox
+  claims and `workspace:recover`. This keeps duplicate jobs and scheduled
+  recovery from bypassing Telegram's `retry_after`.
+- Retried updates reuse their inbound conversation entry. A failed optional
+  referral promotion cannot replay a successfully delivered primary welcome.
+  Other bot send paths keep their existing default retry behavior.
+- Validation: **60 focused tests passed (344 assertions)**. Full suite:
+  **437 passed, 10 failed (1,349 assertions)**. All ten failures were reproduced
+  independently against unchanged `a6b24ceed2f684c1f514190a8bbe225fcc9a2882`;
+  they concern older keyboard/language/settings, reward-eligibility, and seed
+  expectations. Changed PHP files pass Pint and syntax checks; diff checks pass.
+- Deployment requires `php artisan migrate --force` before updated workers
+  start, followed by a worker restart. The Laravel Cloud guide now includes
+  current-state diagnosis for webhook registration, queue workers, and channel
+  configuration. Production access and live Start verification remain pending.
+- Known delivery limit: a split photo-plus-long-text welcome can repeat its photo
+  if the photo succeeds and the text fails. Telegram timeouts can also leave an
+  ambiguous send outcome. This change does not promise exactly-once delivery.
+
 ### 2026-12-27 — New panel, 20 messages a day, permanent sign-in
 - **Panel** rebuilt around eight sections with tabs, in FIFA Bot's own colours and mark: one map
   (`Workspace`), one stylesheet (`public/css/fifabot.css`), light and dark, phone bar, search
@@ -217,3 +245,11 @@ each batch ends with green tests, a batch report, and a stop for user review.
 - **Kept as it was**: rewards on by default, no preset website links, the starter menu, seeders,
   earlier migrations and translations.
 - Tests: **492 passed**. Tests of the earlier screens were updated to the new ones, none removed.
+
+### 2026-12-27 — Start reply recovery combined with the new panel
+- The 2026-12-15 Start reply work above now runs on the current version. Its delayed retries use the
+  exact send pacing, and `workspace:recover` leaves a retry alone while it is still queued (two
+  minutes), then takes over if it was lost.
+- A retried first Start counts the tracking link, the inviter and the welcome journey once.
+- `available_at` is added by its own migration; the two December migrations work in either order.
+- Tests: **513 passed**.
