@@ -11,6 +11,7 @@ use App\Services\Broadcasts\AudienceQuery;
 use App\Services\Broadcasts\BroadcastLifecycle;
 use App\Services\Broadcasts\NextOccurrenceCalculator;
 use App\Services\SettingsService;
+use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Filament\Resources\Pages\CreateRecord\Concerns\HasWizard;
@@ -27,6 +28,30 @@ class CreateBroadcast extends CreateRecord
     public function getSteps(): array
     {
         return BroadcastWizard::steps();
+    }
+
+    public function getTitle(): string
+    {
+        return 'New campaign';
+    }
+
+    public function getBreadcrumbs(): array
+    {
+        return [];
+    }
+
+    protected function getCreateFormAction(): Action
+    {
+        return parent::getCreateFormAction()->label(fn (): string => match ($this->data['timing_mode'] ?? 'draft') {
+            'now' => 'Send now',
+            'draft' => 'Save draft',
+            default => 'Schedule',
+        });
+    }
+
+    protected function getRedirectUrl(): string
+    {
+        return BroadcastResource::getUrl();
     }
 
     protected function mutateFormDataBeforeCreate(array $data): array
@@ -97,7 +122,7 @@ class CreateBroadcast extends CreateRecord
         $lifecycle = app(BroadcastLifecycle::class);
 
         if (($state['timing_mode'] ?? 'draft') === 'now' && app(AudienceQuery::class)->estimatedCount($broadcast->audience_filter) >= (int) app(SettingsService::class)->get('campaigns.approval_threshold', 1000)) {
-            Notification::make()->title('Draft saved for Owner approval')->body('An Owner can approve and send this campaign from Campaigns.')->warning()->send();
+            Notification::make()->title('Saved. An Owner needs to approve it')->body('Large campaigns are checked before they go out.')->warning()->send();
 
             return;
         }
@@ -111,5 +136,12 @@ class CreateBroadcast extends CreateRecord
             'draft' => null,
             default => $lifecycle->start($broadcast),
         };
+
+        if (in_array($state['timing_mode'] ?? 'draft', ['scheduled', 'recurring'], true)
+            && app(AudienceQuery::class)->estimatedCount($broadcast->audience_filter) >= (int) app(SettingsService::class)->get('campaigns.approval_threshold', 1000)) {
+            Notification::make()->title('Scheduled. An Owner needs to approve it')
+                ->body('Large campaigns are checked before they go out.')
+                ->warning()->send();
+        }
     }
 }

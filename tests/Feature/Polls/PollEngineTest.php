@@ -31,10 +31,9 @@ it('sends native polls and correlates every instance', function () {
         ->and(PollInstance::query()->count())->toBe(3)
         ->and(PollInstance::query()->pluck('tg_poll_id')->unique())->toHaveCount(3);
 
-    // Amharic users get the Amharic question and options.
-    $amCall = collect($pollCalls)->first(fn (array $c) => str_contains($c['params']['question'], 'ማን'));
-    expect($amCall)->not->toBeNull()
-        ->and($amCall['params']['options'][0])->toBe('ቅዱስ ጊዮርጊስ');
+    // The bot speaks English to everyone, whatever their Telegram language.
+    expect(collect($pollCalls)->pluck('params.question')->unique())->toHaveCount(1)
+        ->and($pollCalls[0]['params']['question'])->not->toContain('ማን');
 });
 
 it('aggregates poll updates per instance and sums the totals', function () {

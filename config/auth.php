@@ -4,6 +4,10 @@ use App\Models\Admin;
 
 return [
 
+    // Optional second step (authenticator app) for the admin panel. Off: email
+    // and password are enough, and the device stays signed in.
+    'admin_mfa' => (bool) env('ADMIN_MFA', false),
+
     /*
     |--------------------------------------------------------------------------
     | Authentication Defaults

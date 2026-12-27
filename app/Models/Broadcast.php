@@ -63,6 +63,11 @@ class Broadcast extends Model
         ];
     }
 
+    public function displayName(): string
+    {
+        return $this->name ?: 'Campaign #'.$this->id;
+    }
+
     public function creator(): BelongsTo
     {
         return $this->belongsTo(Admin::class, 'created_by');

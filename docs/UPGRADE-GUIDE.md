@@ -12,7 +12,7 @@ PHP 8.4.1 or newer with PostgreSQL PDO, mbstring, intl, curl, fileinfo, openssl,
 4. Run `php artisan migrate --force` and, for a fresh database only, `php artisan db:seed --force`.
 5. Serve Laravel from `public/`; give the application writable storage/cache directories. Configure shared local storage or `FILESYSTEM_DISK=s3` and bucket credentials. Use `php artisan storage:link` when appropriate for your chosen disk.
 6. Run the queue workers and scheduler described below. In Settings, configure the channel, welcome content, test recipients, quiet hours, daily cap, and approval threshold.
-7. Complete authenticator enrollment on the administrator profile. Outside local/testing it is required.
+7. Optional: set `ADMIN_MFA=true` to require an authenticator app on top of email and password.
 8. Register the webhook with `php artisan telegram:set-webhook`, then test with a small designated staging audience before starting a real campaign.
 
 ## Upgrade an existing installation
@@ -23,8 +23,16 @@ PHP 8.4.1 or newer with PostgreSQL PDO, mbstring, intl, curl, fileinfo, openssl,
 4. Install the locked dependencies, build assets, and run all four new workspace migrations with `php artisan migrate --force`. They add data; they do not rebuild the existing database. Do not run `migrate:fresh` on an existing installation.
 5. Run `php artisan polls:migrate-aggregation-state` before receiving new poll updates. It imports old per-poll hashes and available per-instance Redis previous counts into PostgreSQL. If old Redis counts have already expired while aggregate totals are nonzero, reconcile those historical polls manually; missing history cannot be reconstructed safely.
 6. Configure shared media storage and queue timeouts. Clear/rebuild Laravel caches using your normal deployment process; restart workers on the new code.
-7. Run `php artisan workspace:recover` and `php artisan broadcasts:recover-stalled`. Review Delivery center, then test login/MFA, one opted-in campaign, unsubscribe, and one conversion event on staging.
+7. Run `php artisan workspace:recover` and `php artisan broadcasts:recover-stalled`. Review Delivery center, then test login, one opted-in campaign, unsubscribe, and one conversion event on staging.
 8. Leave maintenance mode only after these checks pass. Use backup restoration and the prior application release as the rollback plan if necessary; dropping durable delivery tables would erase their new history.
+
+## Upgrade to the new panel (December 2026)
+
+1. `php artisan migrate --force`. This sets every member and the workspace setting to 20 promotions a day, including members who had chosen a lower number.
+2. `composer install --no-dev -o`, `php artisan filament:assets`, then rebuild caches (`php artisan optimize`).
+3. `php artisan queue:restart`, with four `telegram-broadcast` workers.
+4. If your environment sets `SESSION_LIFETIME=120`, raise it to `43200`. Admins stay signed in either way through the remember cookie; the longer session avoids page reloads.
+5. The names and links of the bot's main buttons are now under Bot → Menu buttons.
 
 ## Workers and scheduler
 
@@ -32,7 +40,7 @@ Use separate supervised workers for interactive, campaign, and automation queues
 
 ```sh
 php artisan queue:work redis --queue=telegram-interactive --timeout=120 --tries=3
-php artisan queue:work redis --queue=telegram-broadcast --timeout=600 --tries=3
+php artisan queue:work redis --queue=telegram-broadcast --timeout=600 --tries=3   # run 4 of these
 php artisan queue:work redis --queue=automation --timeout=120 --tries=5
 ```
 
@@ -64,6 +72,6 @@ Allowed events are `registration`, `deposit`, and `purchase`; currencies are ETB
 
 The test suite uses a separate database `fifabot_test` and Redis database 15. Default local test ports are PostgreSQL 5445 and Redis 6381, matching the included local Compose file. The isolated test cluster uses dummy local credentials only. Run `vendor/bin/pest`; Telegram is faked throughout.
 
-For release checks run `composer validate --strict`, `composer audit`, `npm audit`, `npm run build`, and `vendor/bin/pint --test --dirty`. Dependency advisories change; run the audits during each deployment.
+For release checks run `composer validate --strict`, `composer audit`, `npm audit`, `npm run build`, and `vendor/bin/pint --test`. Dependency advisories change; run the audits during each deployment.
 
 The packaged archive excludes local environment files, installed dependencies, database contents, and logs. Install dependencies from its lockfiles. Screenshots and the verification report describe the local build only.

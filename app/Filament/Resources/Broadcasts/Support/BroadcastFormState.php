@@ -9,7 +9,10 @@ use App\Models\BroadcastButtonTranslation;
 use App\Models\BroadcastTranslation;
 use App\Models\MediaFile;
 use App\Services\MediaFileService;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Features\SupportFileUploads\FileUploadConfiguration;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 /**
  * Maps between the wizard/edit form state and broadcast structures: the
@@ -136,20 +139,28 @@ class BroadcastFormState
         return $broadcast;
     }
 
-    private static function previewMedia(?string $path): ?MediaFile
+    /** The one file in a FileUpload's live state: a stored path, or a fresh upload. */
+    public static function uploadedFile(mixed $state): string|TemporaryUploadedFile|null
     {
-        if (! filled($path) || ! Storage::disk()->exists($path)) {
+        $file = is_array($state) ? Arr::first($state) : $state;
+
+        return filled($file) && (is_string($file) || $file instanceof TemporaryUploadedFile) ? $file : null;
+    }
+
+    private static function previewMedia(mixed $upload): ?MediaFile
+    {
+        $file = self::uploadedFile($upload);
+        // Before saving, the file still sits in Livewire's temporary folder.
+        $path = $file instanceof TemporaryUploadedFile ? FileUploadConfiguration::path($file->getFilename(), false) : $file;
+
+        if ($path === null || ! Storage::disk()->exists($path)) {
             return null;
         }
 
         $mime = (string) Storage::disk()->mimeType($path);
         $kind = MediaFileService::kindForMime($mime);
 
-        if ($kind === null) {
-            return null;
-        }
-
-        return new MediaFile([
+        return $kind === null ? null : new MediaFile([
             'path' => $path,
             'kind' => $kind,
             'mime' => $mime,

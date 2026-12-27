@@ -5,7 +5,9 @@ namespace App\Filament\Resources\MenuItems\Tables;
 use App\Enums\BotLanguage;
 use App\Enums\MenuActionType;
 use App\Models\MenuItem;
+use App\Services\AuditLogger;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Tables\Columns\TextColumn;
@@ -24,34 +26,29 @@ class MenuItemsTable
     {
         return $table
             ->columns([
-                TextColumn::make('label')
-                    ->label('Label (EN)')
+                TextColumn::make('label')->weight('bold')
+                    ->label('Button')
                     ->state(fn (MenuItem $record): string => $record->translations
                         ->firstWhere('lang', BotLanguage::En)?->label ?? "Item #{$record->id}"),
                 TextColumn::make('action_type')
                     ->label('Action')
-                    ->badge()
-                    ->color(fn (MenuActionType $state): string => match ($state) {
-                        MenuActionType::Reply => 'success',
-                        MenuActionType::Submenu => 'info',
-                        MenuActionType::Url => 'warning',
-                        MenuActionType::Webapp => 'primary',
-                        MenuActionType::Invite => 'gray',
+                    ->label('When tapped')
+                    ->formatStateUsing(fn (MenuActionType $state): string => match ($state) {
+                        MenuActionType::Reply => 'Sends a reply',
+                        MenuActionType::Submenu => 'Opens more buttons',
+                        MenuActionType::Url => 'Opens a link',
+                        MenuActionType::Webapp => 'Opens the Mini App',
+                        MenuActionType::Invite => 'Gives an invite link',
                     }),
-                TextColumn::make('children_count')
-                    ->label('Children')
-                    ->counts('children')
-                    ->badge()
-                    ->color('gray'),
-                TextColumn::make('position')->sortable(),
                 ToggleColumn::make('is_active')
-                    ->label('Active')
+                    ->label('On')
+                    ->afterStateUpdated(fn (MenuItem $record, bool $state) => app(AuditLogger::class)->log('menu_item.toggled', $record, ['is_active' => $state]))
                     ->disabled(fn (): bool => auth()->user()->isViewer()),
             ])
             ->filters([
                 SelectFilter::make('parent_id')
                     ->label('Level')
-                    ->placeholder('Main menu')
+                    ->placeholder('First level')
                     ->options(fn (): array => MenuItem::query()
                         ->where('action_type', MenuActionType::Submenu)
                         ->with('translations')
@@ -65,24 +62,29 @@ class MenuItemsTable
                         : $query->where('parent_id', $data['value'])),
             ])
             ->reorderable('position')
+            ->paginated(false)
             ->defaultSort('position')
-            ->emptyStateHeading('No menu items yet')
-            ->emptyStateDescription('Build the main menu your users see after /start.')
+            ->emptyStateHeading('No extra buttons')
+            ->emptyStateDescription('Add your own buttons below the main ones.')
             ->recordActions([
                 EditAction::make(),
-                Action::make('duplicate')
-                    ->icon('heroicon-o-document-duplicate')
-                    ->authorize(fn (): bool => auth()->user()->can('create', MenuItem::class))
-                    ->action(function (MenuItem $record): void {
-                        $copy = $record->replicate();
-                        $copy->is_active = false;
-                        $copy->save();
+                ActionGroup::make([
+                    Action::make('duplicate')->label('Copy')
+                        ->icon('heroicon-o-document-duplicate')
+                        ->authorize(fn (): bool => auth()->user()->can('create', MenuItem::class))
+                        ->action(function (MenuItem $record): void {
+                            $copy = $record->replicate();
+                            $copy->is_active = false;
+                            $copy->save();
 
-                        foreach ($record->translations as $translation) {
-                            $copy->translations()->create($translation->only(['lang', 'label', 'reply_text']));
-                        }
-                    }),
-                DeleteAction::make(),
+                            app(AuditLogger::class)->log('menu_item.duplicated', $copy, ['original' => $record->id]);
+
+                            foreach ($record->translations as $translation) {
+                                $copy->translations()->create($translation->only(['lang', 'label', 'reply_text']));
+                            }
+                        }),
+                    DeleteAction::make(),
+                ]),
             ]);
     }
 }

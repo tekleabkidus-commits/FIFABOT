@@ -9,8 +9,8 @@ class ListPolls extends ListRecords
 {
     protected static string $resource = PollResource::class;
 
-    protected function getHeaderActions(): array
+    public function getSubheading(): string
     {
-        return [];
+        return 'What people answered.';
     }
 }

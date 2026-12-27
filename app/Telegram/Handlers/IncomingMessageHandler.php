@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Telegram\Handlers;
 
+use App\Enums\KeywordMatchType;
+use App\Events\UserJoined;
 use App\Models\KeywordReply;
 use App\Models\User;
 use App\Services\Bot\BotLocaleResolver;
@@ -46,9 +48,13 @@ final class IncomingMessageHandler
             return;
         }
 
-        [$user] = $this->users->upsertFromTelegram($from);
+        [$user, $wasCreated] = $this->users->upsertFromTelegram($from);
         $this->users->recordActivity($user);
         $this->inbound->record($user, $message);
+
+        if ($wasCreated) {
+            UserJoined::dispatch($user);
+        }
 
         if (! $this->membership->isMember($user)) {
             $this->welcome->sendJoinGate($user);
@@ -67,6 +73,7 @@ final class IncomingMessageHandler
             } else {
                 $this->rewardsBot->handleText($user, $action);
             }
+
             return;
         }
 
@@ -76,7 +83,10 @@ final class IncomingMessageHandler
 
         if ($rule !== null) {
             $this->sendKeywordReply($user, $rule);
-        } else {
+        }
+
+        // The "any message" rule is only an acknowledgement: a person still has to answer.
+        if ($rule === null || $rule->match_type === KeywordMatchType::Any) {
             $user->update(['support_status' => 'open']);
         }
     }

@@ -71,5 +71,5 @@ it('keeps /start welcome and /stop preference responses instead of sending a cat
     $texts = collect(fakeTelegram()->sentTo(8105))->pluck('params.text')->all();
     expect($texts)->toHaveCount(2)
         ->and($texts[0])->toContain('Welcome')
-        ->and($texts[1])->toContain('paused promotional messages');
+        ->and($texts[1])->toContain('will not get promotions');
 });

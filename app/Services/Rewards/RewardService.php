@@ -6,6 +6,7 @@ namespace App\Services\Rewards;
 
 use App\Models\User;
 use App\Services\SettingsService;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 
@@ -16,6 +17,12 @@ use Illuminate\Support\Facades\DB;
  */
 final class RewardService
 {
+    /** Paid referrals one member can earn per Addis day; 0 removes the limit. */
+    public const DEFAULT_DAILY_REFERRAL_CAP = 25;
+
+    /** Promo-code values the bot can hand out, in ETB. */
+    public const DENOMINATIONS = [50, 100, 500];
+
     public function __construct(private readonly SettingsService $settings) {}
 
     public function enabled(): bool
@@ -34,7 +41,7 @@ final class RewardService
     /** @return list<int> */
     public function denominations(): array
     {
-        $value = (array) $this->settings->get('rewards.denominations', [50, 100, 500]);
+        $value = (array) $this->settings->get('rewards.denominations', self::DENOMINATIONS);
         $items = array_values(array_unique(array_filter(array_map('intval', $value), fn (int $n) => $n >= 1 && $n <= 10000)));
         sort($items);
 
@@ -65,7 +72,7 @@ final class RewardService
             // Never credit historical Telegram signups from before launch.
             $since = (string) $this->settings->get('rewards.eligible_since', '');
             if ($since === '' || $joined->joined_at === null
-                || $joined->joined_at->lt(\Carbon\Carbon::parse($since))) {
+                || $joined->joined_at->lt(Carbon::parse($since))) {
                 return false;
             }
 
@@ -82,6 +89,15 @@ final class RewardService
             // A unique referred_user_id guards even when Telegram resends /start.
             $wallet = $this->lockedWallet($referrer->id);
             if ($wallet->suspended_at !== null) {
+                return false;
+            }
+
+            // Bulk fake accounts must not drain the promo stock. Nothing is
+            // lost: a genuine invite over the limit is paid on a later visit.
+            $dailyCap = (int) $this->settings->get('rewards.daily_referral_cap', self::DEFAULT_DAILY_REFERRAL_CAP);
+            $today = now()->timezone(config('app.display_timezone'))->startOfDay()->utc();
+            if ($dailyCap > 0 && DB::table('referral_rewards')->where('referrer_user_id', $referrer->id)
+                ->where('qualified_at', '>=', $today)->count() >= $dailyCap) {
                 return false;
             }
 

@@ -2,12 +2,14 @@
 
 namespace App\Filament\Resources\Automations\Pages;
 
+use App\Filament\Concerns\PlainFormPage;
 use App\Filament\Resources\Automations\AutomationResource;
 use App\Filament\Resources\Automations\Support\SavesAutomationSteps;
 use Filament\Resources\Pages\CreateRecord;
 
 class CreateAutomation extends CreateRecord
 {
+    use PlainFormPage;
     use SavesAutomationSteps;
 
     protected static string $resource = AutomationResource::class;

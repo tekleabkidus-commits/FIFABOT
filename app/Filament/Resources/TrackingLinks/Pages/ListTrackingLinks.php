@@ -10,10 +10,20 @@ class ListTrackingLinks extends ListRecords
 {
     protected static string $resource = TrackingLinkResource::class;
 
+    public function getTitle(): string
+    {
+        return 'Tracking links';
+    }
+
+    public function getSubheading(): string
+    {
+        return 'See which ads and channels bring people.';
+    }
+
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make(),
+            CreateAction::make()->label('New link'),
         ];
     }
 }

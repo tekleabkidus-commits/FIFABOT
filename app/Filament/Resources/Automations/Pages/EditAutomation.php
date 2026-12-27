@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Automations\Pages;
 
+use App\Filament\Concerns\PlainFormPage;
 use App\Filament\Resources\Automations\AutomationResource;
 use App\Filament\Resources\Automations\Support\SavesAutomationSteps;
 use Filament\Actions\DeleteAction;
@@ -10,6 +11,7 @@ use Illuminate\Validation\ValidationException;
 
 class EditAutomation extends EditRecord
 {
+    use PlainFormPage;
     use SavesAutomationSteps;
 
     protected static string $resource = AutomationResource::class;

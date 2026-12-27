@@ -17,7 +17,9 @@ use Throwable;
 final class PromoImportService
 {
     private const MAX_FILE_BYTES = 10 * 1024 * 1024;
+
     private const MAX_ROWS = 100000;
+
     private const INSERT_BATCH_SIZE = 500;
 
     /**
@@ -140,8 +142,8 @@ final class PromoImportService
     }
 
     /**
-     * @param array<int, array<string, mixed>> $pending
-     * @param array{imported: int, duplicates: int, invalid: int, batch: string} $stats
+     * @param  array<int, array<string, mixed>>  $pending
+     * @param  array{imported: int, duplicates: int, invalid: int, batch: string}  $stats
      */
     private function storeBatch(array &$pending, array &$stats): void
     {

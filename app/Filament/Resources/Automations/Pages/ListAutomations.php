@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Automations\Pages;
 
 use App\Filament\Resources\Automations\AutomationResource;
-use App\Filament\Widgets\AutomationListStats;
 use App\Models\Automation;
+use App\Services\AuditLogger;
 use Filament\Actions\CreateAction;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 
 class ListAutomations extends ListRecords
@@ -16,37 +17,33 @@ class ListAutomations extends ListRecords
 
     protected string $view = 'filament.resources.automations.pages.list-automations';
 
-    public ?int $previewAutomationId = null;
-
-    public function chooseJourney(int $id): void
+    public function getSubheading(): string
     {
-        $automation = Automation::findOrFail($id);
-        abort_unless(auth()->user()?->can('view', $automation), 403);
-        $this->previewAutomationId = $id;
-    }
-
-    public function getSubheading(): ?string
-    {
-        return 'Build and manage audience journeys for Telegram.';
-    }
-
-    protected function getHeaderWidgets(): array
-    {
-        return [AutomationListStats::class];
+        return 'Messages that send themselves.';
     }
 
     protected function getHeaderActions(): array
     {
-        return [CreateAction::make()->label('Create automation')];
+        return [CreateAction::make()->label('New automation')];
+    }
+
+    /** Pausing keeps everyone's place; starting again continues from there. */
+    public function toggleAutomation(int $id): void
+    {
+        $automation = Automation::query()->findOrFail($id);
+        abort_unless(auth()->user()->can('update', $automation), 403);
+
+        $automation->update(['is_active' => ! $automation->is_active]);
+        app(AuditLogger::class)->log($automation->is_active ? 'automation.resumed' : 'automation.paused', $automation);
+
+        Notification::make()->title($automation->is_active ? 'Automation is running' : 'Automation paused')->success()->send();
     }
 
     protected function getViewData(): array
     {
-        $journeys = Automation::query()->latest()->limit(5)->get();
-        $selected = $this->previewAutomationId
-            ? Automation::query()->with('steps.translations')->find($this->previewAutomationId)
-            : Automation::query()->with('steps.translations')->latest()->first();
-
-        return compact('journeys', 'selected');
+        return [
+            'automations' => Automation::query()->with(['steps.translations'])->withCount('userStates')
+                ->orderByDesc('is_active')->latest()->get(),
+        ];
     }
 }

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\BroadcastStatus;
+use App\Models\Admin;
 use App\Models\Broadcast;
 use App\Models\BroadcastButton;
 use App\Models\BroadcastButtonTranslation;
@@ -12,6 +13,7 @@ use App\Services\Broadcasts\BroadcastLifecycle;
 use App\Services\Broadcasts\BroadcastScheduler;
 use App\Services\Broadcasts\InvalidBroadcastTransition;
 use App\Services\Broadcasts\NextOccurrenceCalculator;
+use App\Services\SettingsService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
@@ -177,4 +179,63 @@ it('recovers from a crash between child creation and parent advancement without 
     expect($result['materialized'])->toBe(0)
         ->and(Broadcast::query()->where('parent_broadcast_id', $parent->id)->count())->toBe(1)
         ->and($parent->refresh()->scheduled_at->isFuture())->toBeTrue();
+});
+
+it('does not consume a recurring occurrence before Owner approval', function () {
+    app(SettingsService::class)->set('campaigns.approval_threshold', 1);
+    User::factory()->create();
+    $parent = Broadcast::factory()->create([
+        'status' => 'scheduled',
+        'scheduled_at' => now()->subMinute(),
+        'recurrence' => ['frequency' => 'daily', 'time' => '09:00'],
+    ]);
+    BroadcastTranslation::factory()->for($parent)->create();
+    $due = $parent->scheduled_at;
+
+    $result = app(BroadcastScheduler::class)->processDue();
+
+    expect($result['blocked'])->toBe(1)
+        ->and($parent->refresh()->scheduled_at->equalTo($due))->toBeTrue()
+        ->and($parent->failure_reason)->toContain('Owner must approve')
+        ->and($parent->occurrences()->count())->toBe(0)
+        ->and(fakeTelegram()->nothingSent())->toBeTrue();
+
+    $parent->update(['approved_at' => now(), 'approved_by' => Admin::factory()->owner()->create()->id]);
+    $result = app(BroadcastScheduler::class)->processDue();
+
+    expect($result['materialized'])->toBe(1)
+        ->and($parent->refresh()->failure_reason)->toBeNull()
+        ->and($parent->scheduled_at->isFuture())->toBeTrue()
+        ->and($parent->occurrences()->count())->toBe(1)
+        ->and($parent->occurrences()->first()->status)->toBe(BroadcastStatus::Completed);
+});
+
+it('prevents manually sending the recurring template itself', function () {
+    $parent = Broadcast::factory()->recurring()->create();
+    BroadcastTranslation::factory()->for($parent)->create();
+
+    expect(fn () => app(BroadcastLifecycle::class)->start($parent))
+        ->toThrow(InvalidBroadcastTransition::class, 'A recurring template must stay scheduled');
+
+    expect($parent->refresh()->status)->toBe(BroadcastStatus::Scheduled)
+        ->and($parent->isRecurring())->toBeTrue();
+});
+
+it('continues processing other due campaigns when one needs approval', function () {
+    app(SettingsService::class)->set('campaigns.approval_threshold', 1);
+    $user = User::factory()->create();
+    $blocked = Broadcast::factory()->create(['status' => 'scheduled', 'scheduled_at' => now()->subMinutes(2)]);
+    BroadcastTranslation::factory()->for($blocked)->create();
+    $approved = Broadcast::factory()->create([
+        'status' => 'scheduled', 'scheduled_at' => now()->subMinute(),
+        'approved_at' => now(), 'approved_by' => Admin::factory()->owner()->create()->id,
+    ]);
+    BroadcastTranslation::factory()->for($approved)->create();
+
+    $result = app(BroadcastScheduler::class)->processDue();
+
+    expect($result['blocked'])->toBe(1)
+        ->and($result['started'])->toBe(1)
+        ->and($approved->refresh()->status)->toBe(BroadcastStatus::Completed)
+        ->and($blocked->refresh()->status)->toBe(BroadcastStatus::Scheduled);
 });

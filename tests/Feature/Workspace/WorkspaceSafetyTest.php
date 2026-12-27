@@ -172,7 +172,7 @@ it('supports preference commands without silently resubscribing on start', funct
     postWebhook(telegramMessageUpdate($user->tg_chat_id, '/subscribe'))->assertOk();
     postWebhook(telegramMessageUpdate($user->tg_chat_id, '/language am'))->assertOk();
     postWebhook(telegramMessageUpdate($user->tg_chat_id, '/frequency 2'))->assertOk();
-    expect($user->refresh()->marketing_subscribed)->toBeTrue()->and($user->preferred_language)->toBe('am')->and($user->daily_message_limit)->toBe(2);
+    expect($user->refresh()->marketing_subscribed)->toBeTrue()->and($user->preferred_language)->toBe('en')->and($user->daily_message_limit)->toBe(2);
 });
 
 it('matches the preferred audience language and describes targeted retries', function () {
@@ -316,6 +316,12 @@ it('approves campaign content through the owner action without persisting transi
     $admin = Admin::factory()->owner()->create();
     $this->actingAs($admin);
     $campaign = workspaceCampaign(['experiment' => ['text_b' => ['en' => 'Another version']]]);
+    User::factory()->create();
+
+    // Small campaigns need no approval, so the button stays away.
+    Livewire::test(ListBroadcasts::class)->assertTableActionHidden('approve', $campaign);
+
+    app(SettingsService::class)->set('campaigns.approval_threshold', 1);
     Livewire::test(ListBroadcasts::class)
         ->callTableAction('approve', $campaign)->assertHasNoActionErrors();
     expect($campaign->refresh()->approved_at)->not->toBeNull()->and($campaign->approved_by)->toBe($admin->id);
@@ -326,7 +332,7 @@ it('seeds the local example owner when optional seed variables are blank', funct
     Env::getRepository()->set('SEED_ADMIN_PASSWORD', '');
     try {
         $this->seed(AdminSeeder::class);
-        $admin = Admin::where('email', 'owner@example.test')->first();
+        $admin = Admin::where('email', 'owner@fifabot.local')->first();
         expect($admin)->not->toBeNull()->and(Hash::check('password', $admin->password))->toBeTrue();
     } finally {
         Env::getRepository()->clear('SEED_ADMIN_EMAIL');

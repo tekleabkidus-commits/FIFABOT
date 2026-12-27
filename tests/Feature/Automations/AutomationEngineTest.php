@@ -388,7 +388,7 @@ it('never re-enrolls a user with an active state', function () {
     expect(app(AutomationEnroller::class)->enrollInactive())->toBe(0);
 });
 
-it('localizes steps with english fallback and renders url buttons', function () {
+it('sends steps in English to everyone and renders url buttons', function () {
     $automation = dripAutomation([1]);
     $step = $automation->steps->first();
     $step->update(['buttons' => [[
@@ -412,8 +412,8 @@ it('localizes steps with english fallback and renders url buttons', function () 
 
     $sent = fakeTelegram()->lastSentTo($amUser->tg_chat_id);
 
-    expect($sent['params']['text'])->toBe('ደረጃ ለ'.$amUser->first_name)
-        ->and($sent['params']['reply_markup']['inline_keyboard'][0][0]['text'])->toBe('አሁን ይጫወቱ');
+    expect($sent['params']['text'])->not->toContain('ደረጃ')->toContain($amUser->first_name)
+        ->and($sent['params']['reply_markup']['inline_keyboard'][0][0]['text'])->toBe('Play now');
 });
 
 it('skips blocked users without counting the step', function () {

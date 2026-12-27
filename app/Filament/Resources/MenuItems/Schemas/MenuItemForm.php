@@ -20,14 +20,14 @@ class MenuItemForm
 {
     public static function configure(Schema $schema): Schema
     {
-        return $schema
+        return $schema->columns(1)
             ->components([
-                Section::make('Placement')
+                Section::make('Button')
                     ->columns(2)
                     ->schema([
                         Select::make('parent_id')
-                            ->label('Parent submenu')
-                            ->placeholder('— main menu —')
+                            ->label('Show inside')
+                            ->placeholder('First level')
                             ->options(fn (?MenuItem $record): array => MenuItem::query()
                                 ->where('action_type', MenuActionType::Submenu)
                                 ->when($record, fn ($q) => $q->whereKeyNot($record->id))
@@ -43,30 +43,30 @@ class MenuItemForm
                                 }
                             })
                             ->native(false),
-                        TextInput::make('position')
+                        TextInput::make('position')->label('Order')
                             ->numeric()
                             ->default(0)
-                            ->helperText('Order within its menu. Drag rows on the list to reorder.'),
+                            ->helperText('You can also drag rows in the list.'),
                         Select::make('action_type')
-                            ->label('Action')
+                            ->label('When tapped')
                             ->options([
-                                MenuActionType::Reply->value => 'Reply — send text/photo',
-                                MenuActionType::Submenu->value => 'Submenu — open child items',
-                                MenuActionType::Url->value => 'External URL',
-                                MenuActionType::Webapp->value => 'Web App (Mini App)',
-                                MenuActionType::Invite->value => 'Invite friends — personal referral link',
+                                MenuActionType::Reply->value => 'Send a reply',
+                                MenuActionType::Submenu->value => 'Open more buttons',
+                                MenuActionType::Url->value => 'Open a link',
+                                MenuActionType::Webapp->value => 'Open the Mini App',
+                                MenuActionType::Invite->value => 'Give a personal invite link',
                             ])
                             ->default(MenuActionType::Reply->value)
                             ->required()
                             ->live()
                             ->native(false),
                         TextInput::make('url')
-                            ->label('URL')
+                            ->label('Link')
                             ->url()
                             ->maxLength(2048)
                             ->visible(fn (Get $get): bool => in_array($get('action_type'), [MenuActionType::Url->value, MenuActionType::Webapp->value], true))
                             ->required(fn (Get $get): bool => in_array($get('action_type'), [MenuActionType::Url->value, MenuActionType::Webapp->value], true)),
-                        Toggle::make('is_active')
+                        Toggle::make('is_active')->label('On')
                             ->default(true)
                             ->inline(false)
                             ->rule(fn (Get $get, ?MenuItem $record): Closure => function (string $attribute, $value, Closure $fail) use ($get, $record) {
@@ -74,29 +74,29 @@ class MenuItemForm
                                 if ($value
                                     && $get('action_type') === MenuActionType::Submenu->value
                                     && ($record === null || $record->children()->count() === 0)) {
-                                    $fail('A submenu needs at least one child item before it can be activated.');
+                                    $fail('Add a button inside it first, then switch it on.');
                                 }
                             }),
                     ]),
-                Section::make('Labels & reply (English)')
+                Section::make('Words')
                     ->schema([
                         TextInput::make('label_en')
-                            ->label('Button label')
+                            ->label('Button name')
                             ->required()
                             ->maxLength(64),
                         Textarea::make('reply_text_en')
-                            ->label('Reply text')
+                            ->label('Reply')
                             ->rows(4)
                             ->maxLength(4000)
                             ->visible(fn (Get $get): bool => $get('action_type') === MenuActionType::Reply->value)
                             ->required(fn (Get $get): bool => $get('action_type') === MenuActionType::Reply->value),
                     ]),
-                Section::make('Media')
+                Section::make('Picture')
                     ->collapsed()
                     ->visible(fn (Get $get): bool => $get('action_type') === MenuActionType::Reply->value)
                     ->schema([
                         FileUpload::make('media_upload')
-                            ->label('Reply media (optional)')
+                            ->label('Picture or video (optional)')
                             ->disk(config('filesystems.default'))
                             ->directory('media')
                             ->acceptedFileTypes(MediaFileService::acceptedMimeTypes())

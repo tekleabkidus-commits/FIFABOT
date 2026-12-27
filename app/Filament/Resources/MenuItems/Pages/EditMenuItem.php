@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\MenuItems\Pages;
 
 use App\Enums\BotLanguage;
+use App\Filament\Concerns\PlainFormPage;
 use App\Filament\Resources\MenuItems\MenuItemResource;
 use App\Filament\Support\FormMedia;
 use Filament\Actions\DeleteAction;
@@ -10,6 +11,8 @@ use Filament\Resources\Pages\EditRecord;
 
 class EditMenuItem extends EditRecord
 {
+    use PlainFormPage;
+
     protected static string $resource = MenuItemResource::class;
 
     /** @var array<string, array{label: ?string, reply_text: ?string}> */

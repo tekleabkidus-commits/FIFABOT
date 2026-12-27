@@ -2,12 +2,15 @@
 
 namespace App\Filament\Resources\KeywordReplies\Pages;
 
+use App\Filament\Concerns\PlainFormPage;
 use App\Filament\Resources\KeywordReplies\KeywordReplyResource;
 use App\Filament\Support\FormMedia;
 use Filament\Resources\Pages\CreateRecord;
 
 class CreateKeywordReply extends CreateRecord
 {
+    use PlainFormPage;
+
     protected static string $resource = KeywordReplyResource::class;
 
     /** @var array<string, string|null> */

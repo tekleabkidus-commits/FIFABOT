@@ -196,3 +196,24 @@ each batch ends with green tests, a batch report, and a stop for user review.
   after claim (scheduler death between claim and dispatch skips one step — OPERATIONS.md).
 - Tests: **310 passed (747 assertions)**.
 - Carried forward: live webhook tunnel test (needs real bot token; instructions in README).
+
+### 2026-12-27 — New panel, 20 messages a day, permanent sign-in
+- **Panel** rebuilt around eight sections with tabs, in FIFA Bot's own colours and mark: one map
+  (`Workspace`), one stylesheet (`public/css/fifabot.css`), light and dark, phone bar, search
+  across screens, people and campaigns. Three-step campaign wizard with a live Telegram preview.
+  The earlier stylesheets, widgets and views stay in the project but are no longer loaded.
+  See `docs/PANEL.md`.
+- **Sign-in**: email and password, always remembered. An authenticator step is available with
+  `ADMIN_MFA=true`; stored secrets are kept.
+- **Daily limit** 20 for everyone; existing members and the setting are raised by migration.
+  Messages held for the limit or quiet hours go out at 08:00.
+- **Automations** accept an image per step; content can be edited while people are in a journey.
+  Recurring campaigns are checked before each occurrence; scheduler health is recorded
+  (`campaigns:diagnose`).
+- **Fixes**: a missing channel no longer locks everyone out; campaigns send in parallel lanes with
+  exact pacing; queue chains no longer multiply during quiet hours; the catch-all reply leaves the
+  chat open; rewards have a daily cap (25) and never pay for time they were off; Marketers can edit
+  the welcome message.
+- **Kept as it was**: rewards on by default, no preset website links, the starter menu, seeders,
+  earlier migrations and translations.
+- Tests: **492 passed**. Tests of the earlier screens were updated to the new ones, none removed.

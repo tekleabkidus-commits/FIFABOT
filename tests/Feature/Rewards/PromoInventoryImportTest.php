@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Filament\Pages\PromoInventory;
 use App\Services\Rewards\PromoImportService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
@@ -44,7 +45,8 @@ it('reads a Livewire temporary upload stream rather than the local path, includi
     Storage::disk('s3')->put('livewire-tmp/'.$filename, $csv);
 
     // Simulate an object-storage path which cannot be opened as a local file.
-    $file = new class($filename, 's3') extends TemporaryUploadedFile {
+    $file = new class($filename, 's3') extends TemporaryUploadedFile
+    {
         public function getRealPath(): string
         {
             return '/missing/s3-object-key-does-not-exist';
@@ -94,10 +96,9 @@ it('rolls back already-inserted promo batches if a later row fails', function ()
     expect(DB::table('promo_codes')->count())->toBe(0);
 });
 
-
 it('uses a non-reserved Livewire import action for promo spreadsheet submission', function () {
-    expect(method_exists(\App\Filament\Pages\PromoInventory::class, 'importPromoCodes'))->toBeTrue()
-        ->and(method_exists(\App\Filament\Pages\PromoInventory::class, 'upload'))->toBeFalse();
+    expect(method_exists(PromoInventory::class, 'importPromoCodes'))->toBeTrue()
+        ->and(method_exists(PromoInventory::class, 'upload'))->toBeFalse();
 
     $view = file_get_contents(resource_path('views/filament/pages/promo-inventory.blade.php'));
     expect($view)->toContain('wire:submit="importPromoCodes"')

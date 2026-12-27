@@ -2,10 +2,13 @@
 
 namespace App\Filament\Resources\Admins\Pages;
 
+use App\Filament\Concerns\PlainFormPage;
 use App\Filament\Resources\Admins\AdminResource;
 use Filament\Resources\Pages\CreateRecord;
 
 class CreateAdmin extends CreateRecord
 {
+    use PlainFormPage;
+
     protected static string $resource = AdminResource::class;
 }

@@ -51,7 +51,9 @@ it('audits the dm action and dispatches on the interactive queue', function () {
 
     Livewire::actingAs($admin)
         ->test(ViewUser::class, ['record' => $user->id])
-        ->callAction('send_message', ['text' => 'Welcome back!']);
+        ->set('reply', 'Welcome back!')
+        ->call('submitReply')
+        ->assertHasNoErrors();
 
     expect(AuditLog::query()->where('action', 'direct_message.queued')->exists())->toBeTrue()
         ->and(TelegramMessage::query()->where('direction', MessageDirection::AdminOutbound)->count())->toBe(1);
@@ -62,14 +64,13 @@ it('audits settings changes with old and new values', function () {
 
     Livewire::actingAs($owner)
         ->test(Settings::class)
-        ->fillForm(['welcome_en' => 'Updated welcome text'])
+        ->fillForm(['daily_limit' => 12])
         ->call('save');
 
     $entry = AuditLog::query()->where('action', 'settings.updated')->first();
 
     expect($entry)->not->toBeNull()
-        ->and($entry->meta['changed']['welcome.message']['to'])
-        ->toEqual(['en' => 'Updated welcome text']);
+        ->and($entry->meta['changed']['messaging.daily_limit'])->toEqual(['from' => 20, 'to' => 12]);
 });
 
 it('ignores infrastructure keys when a marketer submits them', function () {
@@ -77,12 +78,13 @@ it('ignores infrastructure keys when a marketer submits them', function () {
 
     Livewire::actingAs($marketer)
         ->test(Settings::class)
-        ->fillForm(['welcome_en' => 'New welcome!', 'send_rate' => 1])
+        ->set('data.send_rate', 1)
+        ->set('data.daily_limit', 5)
         ->call('save');
 
     $settings = app(SettingsService::class);
 
-    expect($settings->get('welcome.message')['en'])->toBe('New welcome!')
-        // Disabled + policy-filtered: the send rate never changes.
+    // Disabled + policy-filtered: nothing changes.
+    expect($settings->get('messaging.daily_limit'))->toBe(20)
         ->and($settings->get('telegram.send_rate'))->toBe(25);
 });

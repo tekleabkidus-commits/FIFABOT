@@ -10,13 +10,7 @@ use Filament\Pages\Page;
 
 class Calendar extends Page
 {
-    protected static ?int $navigationSort = 4;
-
     protected string $view = 'filament.pages.calendar';
-
-    protected static string|\UnitEnum|null $navigationGroup = 'Campaigns';
-
-    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-calendar-days';
 
     public int $monthOffset = 0;
 

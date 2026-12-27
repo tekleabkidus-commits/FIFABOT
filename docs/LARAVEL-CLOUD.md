@@ -17,7 +17,7 @@ Configure these background workers against the same environment resources:
 | Queue | Command |
 |---|---|
 | Interactive | `php artisan queue:work redis --queue=telegram-interactive --timeout=120 --tries=3` |
-| Broadcast | `php artisan queue:work redis --queue=telegram-broadcast --timeout=600 --tries=3` |
+| Broadcast (run 4) | `php artisan queue:work redis --queue=telegram-broadcast --timeout=600 --tries=3` |
 | Automation | `php artisan queue:work redis --queue=automation --timeout=120 --tries=5` |
 | Default | `php artisan queue:work redis --queue=default --timeout=120 --tries=3` |
 

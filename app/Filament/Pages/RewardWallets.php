@@ -14,16 +14,26 @@ use Livewire\WithPagination;
 class RewardWallets extends Page
 {
     use WithPagination;
+
     protected string $view = 'filament.pages.reward-wallets';
-    protected static ?string $navigationLabel = 'Player Wallets';
-    protected static string|\UnitEnum|null $navigationGroup = 'Rewards';
-    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-wallet';
-    protected static ?int $navigationSort = 4;
 
     public string $query = '';
+
     public ?int $selectedUser = null;
+
     public int $adjustmentEtb = 0;
+
     public string $adjustmentReason = '';
+
+    public function getTitle(): string
+    {
+        return 'Wallets';
+    }
+
+    public function getSubheading(): string
+    {
+        return 'What each person earned, took out and still has.';
+    }
 
     public static function canAccess(): bool
     {
@@ -59,7 +69,7 @@ class RewardWallets extends Page
         User::findOrFail($userId);
         app(RewardService::class)->suspend($userId, 'Owner review', $freeze);
         app(AuditLogger::class)->log('rewards.wallet.suspension', null, ['user_id' => $userId, 'suspended' => $freeze]);
-        Notification::make()->title($freeze ? 'Wallet suspended' : 'Wallet reactivated')->success()->send();
+        Notification::make()->title($freeze ? 'Wallet frozen' : 'Wallet active again')->success()->send();
     }
 
     public function adjust(): void
@@ -75,6 +85,7 @@ class RewardWallets extends Page
             app(RewardService::class)->adjust($user, $this->adjustmentEtb, $this->adjustmentReason);
         } catch (InvalidArgumentException $e) {
             $this->addError('adjustmentEtb', $e->getMessage());
+
             return;
         }
         app(AuditLogger::class)->log('rewards.wallet.adjusted', null, [
@@ -83,26 +94,22 @@ class RewardWallets extends Page
         ]);
         $this->adjustmentEtb = 0;
         $this->adjustmentReason = '';
-        Notification::make()->title('Wallet adjustment saved in ledger')->success()->send();
+        Notification::make()->title('Balance changed')->success()->send();
     }
 
     protected function getViewData(): array
     {
         $wallets = DB::table('referral_wallets as w')->join('users as u', 'u.id', '=', 'w.user_id')
-            ->when($this->query !== '', function ($q) {
-                $search = $this->query;
-                return $q->where(function ($q) use ($search) {
-                    $q->where('u.first_name', 'ilike', '%'.str_replace(['%', '_'], ['\\%', '\\_'], $search).'%')
-                        ->orWhere('u.username', 'ilike', '%'.str_replace(['%', '_'], ['\\%', '\\_'], $search).'%')
-                        ->when(ctype_digit($search), fn ($q) => $q->orWhere('u.tg_chat_id', (int) $search));
-                });
-            })
-            ->select('w.user_id','w.balance_cents','w.earned_cents','w.redeemed_cents','w.suspended_at','u.tg_chat_id','u.first_name','u.username')
+            ->when($this->query !== '', fn ($q) => $q->whereIn('w.user_id', User::query()->matching($this->query)->select('id')))
+            ->select('w.user_id', 'w.balance_cents', 'w.earned_cents', 'w.redeemed_cents', 'w.suspended_at', 'u.tg_chat_id', 'u.first_name', 'u.username')
             ->orderByDesc('w.id')->paginate(25);
         $ledger = $this->selectedUser ? DB::table('reward_ledger')->where('user_id', $this->selectedUser)->orderByDesc('id')->limit(25)->get() : collect();
+
         return [
             'wallets' => $wallets,
             'ledger' => $ledger,
+            'selected' => $this->selectedUser ? User::find($this->selectedUser) : null,
+            'tz' => config('app.display_timezone'),
             'walletCount' => DB::table('referral_wallets')->count(),
             'walletAvailable' => (int) DB::table('referral_wallets')->sum('balance_cents'),
             'walletEarned' => (int) DB::table('referral_wallets')->sum('earned_cents'),

@@ -4,12 +4,10 @@ declare(strict_types=1);
 
 use App\Enums\MessageDirection;
 use App\Filament\Pages\Inbox;
-use App\Filament\Resources\Users\Pages\ViewUser;
 use App\Jobs\SendDirectMessageJob;
 use App\Models\Admin;
 use App\Models\TelegramMessage;
 use App\Models\User;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 
@@ -31,7 +29,10 @@ it('shows a real conversation and links the contact name to the profile', functi
         ->get('/admin/inbox')
         ->assertOk()
         ->assertSee('Example Person')
-        ->assertSee('My latest real message')
+        ->assertSee('My latest real message');
+
+    Livewire::actingAs($admin)->test(Inbox::class)
+        ->call('selectConversation', $user->id)
         ->assertSee('/admin/users/'.$user->id, false);
 });
 
@@ -98,11 +99,10 @@ it('renders the profile and shared chat layout, including actual messages', func
 
 it('does not expose the reply composer to a viewer', function () {
     $viewer = Admin::factory()->viewer()->create();
-    User::factory()->create(['support_status' => 'open']);
+    $user = User::factory()->create(['support_status' => 'open']);
 
-    $this->actingAs($viewer)
-        ->get('/admin/inbox')
-        ->assertOk()
+    Livewire::actingAs($viewer)->test(Inbox::class)
+        ->call('selectConversation', $user->id)
         ->assertSee('Read-only access')
         ->assertDontSee('wire:submit="submitReply"', false);
 });

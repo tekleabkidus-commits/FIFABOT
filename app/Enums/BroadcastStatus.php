@@ -15,6 +15,28 @@ enum BroadcastStatus: string
     case Cancelled = 'cancelled';
     case Failed = 'failed';
 
+    /** Wording admins see. */
+    public function label(): string
+    {
+        return match ($this) {
+            self::Preparing => 'Starting',
+            self::Completed => 'Sent',
+            default => ucfirst($this->value),
+        };
+    }
+
+    /** Filament colour name. */
+    public function tone(): string
+    {
+        return match ($this) {
+            self::Draft, self::Cancelled => 'gray',
+            self::Scheduled => 'info',
+            self::Preparing, self::Sending, self::Paused => 'warning',
+            self::Completed => 'success',
+            self::Failed => 'danger',
+        };
+    }
+
     /** Statuses from which no further sending can ever happen. */
     public function isTerminal(): bool
     {

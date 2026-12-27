@@ -1,5 +1,7 @@
 # Verification — 6 October 2026
 
+> Historical record of the October release.
+
 The upgrade was verified on an isolated local installation, not against the live bot or production database.
 
 | Check | Result |
@@ -26,6 +28,8 @@ The suite covers role permissions, bilingual content, schema constraints, durabl
 ![Historical upstream desktop preview](preview/backoffice-final.jpg)
 
 [Historical upstream phone preview](preview/backoffice-mobile.jpg)
+
+See [PANEL.md](PANEL.md) for the current panel.
 
 ## Deployment limits
 

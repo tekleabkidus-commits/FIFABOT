@@ -32,6 +32,7 @@ final class BroadcastChunkSender
         private readonly TelegramRateLimiter $limiter,
         private readonly UserService $users,
         private readonly BotLocaleResolver $locale,
+        private readonly ContactPolicy $contacts,
     ) {}
 
     /**
@@ -45,8 +46,9 @@ final class BroadcastChunkSender
             ->keyBy('id');
 
         foreach ($entries as $entry) {
-            $broadcast->refresh();
-            if ($broadcast->status !== BroadcastStatus::Sending) {
+            // Pause/cancel takes effect between two recipients, not two chunks.
+            $status = Broadcast::query()->whereKey($broadcast->id)->value('status');
+            if ($status !== BroadcastStatus::Sending) {
                 $this->snapshot->defer($broadcast->id, $entry, 1);
 
                 continue;
@@ -57,13 +59,13 @@ final class BroadcastChunkSender
 
                 continue;
             }
-            if ($this->snapshot->isDone($broadcast->id, $entry['user_id'])) {
+            if (! $this->snapshot->holds($broadcast->id, $entry)) {
                 continue;
             }
             $user = $usersById->get($entry['user_id']);
-            $decision = $user ? app(ContactPolicy::class)->reserve($user, 'broadcast:'.$broadcast->id.':'.$user->id, $broadcast->topic ?? 'general') : 'skip';
+            $decision = $user ? $this->contacts->reserve($user, 'broadcast:'.$broadcast->id.':'.$user->id, $broadcast->topic ?? 'general') : 'skip';
             if ($decision === 'wait') {
-                $this->snapshot->defer($broadcast->id, $entry);
+                $this->snapshot->defer($broadcast->id, $entry, max(60, (int) now()->diffInSeconds($this->contacts->resumeAt())));
 
                 continue;
             }

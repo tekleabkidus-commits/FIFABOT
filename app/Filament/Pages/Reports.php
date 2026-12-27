@@ -1,31 +1,27 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\HasPeriod;
 use App\Models\Broadcast;
 use App\Models\User;
 use App\Services\DashboardMetrics;
-use App\Services\StudioMetrics;
+use App\Services\WorkspaceMetrics;
 use Filament\Actions\Action;
 use Filament\Pages\Page;
 use Illuminate\Support\Facades\DB;
 
 class Reports extends Page
 {
-    protected static ?int $navigationSort = 5;
+    use HasPeriod;
 
     protected string $view = 'filament.pages.reports';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Campaigns';
-
-    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-chart-bar';
-
-    public int $period = 30;
-
-    public function setPeriod(int $days): void
+    public function getSubheading(): string
     {
-        abort_unless(in_array($days, [7, 30, 90], true), 422);
-        $this->period = $days;
+        return 'What your campaigns achieved, and how the audience is growing.';
     }
 
     protected function getViewData(): array
@@ -39,32 +35,34 @@ class Reports extends Page
             ->selectRaw("r.broadcast_id,case when r.status='holdout' then 'holdout' else r.variant end as cohort,count(*) as audience,sum(case when r.status='sent' then 1 else 0 end) as sent,count(c.user_id) as clickers,count(v.user_id) as converted")
             ->groupBy('r.broadcast_id', DB::raw("case when r.status='holdout' then 'holdout' else r.variant end"))->get();
 
-        $joins = app(DashboardMetrics::class)->dailyJoins($this->period);
-        $studio = app(StudioMetrics::class);
-        $deliveries = $studio->deliveryTrend($this->period);
-        $sentSeries = array_column($deliveries, 'count');
-        $joinSeries = array_values($joins);
-        $chartMax = max(1, ...$sentSeries, ...$joinSeries);
-        $sendingLine = $studio->chartPoints($sentSeries, 170, 720, $chartMax);
-        $joiningLine = $studio->chartPoints($joinSeries, 170, 720, $chartMax);
-        $totalUsers = User::query()->count();
-        $activeUsers = User::query()->where('last_active_at', '>=', now()->subDays($this->period))->count();
+        $growth = app(DashboardMetrics::class);
         $sentTotal = (int) $campaigns->sum('sent');
         $clickTotal = (int) $clicks->sum('people');
-        $ctr = $sentTotal > 0 ? round(100 * $clickTotal / $sentTotal, 1) : null;
 
-        return compact('campaigns', 'clicks', 'conversions', 'experiments', 'joins', 'deliveries', 'chartMax',
-            'sendingLine', 'joiningLine', 'totalUsers', 'activeUsers', 'sentTotal', 'clickTotal', 'ctr');
+        return [
+            'campaigns' => $campaigns,
+            'clicks' => $clicks,
+            'conversions' => $conversions,
+            'experiments' => $experiments,
+            'sources' => $growth->sourceDistribution(),
+            'joins' => $growth->dailyJoins($this->period),
+            'deliveries' => app(WorkspaceMetrics::class)->dailyDeliveries($this->period),
+            'totalUsers' => User::query()->count(),
+            'activeUsers' => User::query()->where('last_active_at', '>=', now()->subDays($this->period))->count(),
+            'sentTotal' => $sentTotal,
+            'clickTotal' => $clickTotal,
+            'ctr' => $sentTotal > 0 ? round(100 * $clickTotal / $sentTotal, 1) : null,
+        ];
     }
 
     protected function getHeaderActions(): array
     {
-        return [Action::make('export')->label('Export campaigns')->action(fn () => response()->streamDownload(function () {
+        return [Action::make('export')->label('Export')->icon('heroicon-o-arrow-down-tray')->color('gray')->action(fn () => response()->streamDownload(function () {
             $out = fopen('php://output', 'w');
             fputcsv($out, ['Campaign', 'Status', 'Queued', 'Sent', 'Blocked', 'Failed', 'Skipped']);
             foreach (Broadcast::query()->orderBy('id')->cursor() as $b) {
                 fputcsv($out, [preg_match('/^[=+@\-\t\r]/', $b->name ?? '') ? "'".$b->name : ($b->name ?? '#'.$b->id), $b->status->value, $b->queued, $b->sent, $b->blocked, $b->failed, $b->skipped]);
             }fclose($out);
-        }, 'FIFA Bot-campaigns.csv'))];
+        }, 'fifabot-campaigns.csv'))];
     }
 }

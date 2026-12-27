@@ -9,6 +9,7 @@ use App\Models\Broadcast;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Runs every minute from the Laravel scheduler (spec §7): promotes due
@@ -29,11 +30,13 @@ final class BroadcastScheduler
         private readonly NextOccurrenceCalculator $nextOccurrence,
     ) {}
 
-    /** @return array{started: int, materialized: int} */
+    /** @return array{started: int, materialized: int, blocked: int, errors: int} */
     public function processDue(): array
     {
         $started = 0;
         $materialized = 0;
+        $blocked = 0;
+        $errors = 0;
 
         $due = Broadcast::query()
             ->where('status', BroadcastStatus::Scheduled)
@@ -52,15 +55,33 @@ final class BroadcastScheduler
                     $started++;
                 }
             } catch (InvalidBroadcastTransition $e) {
-                // Another scheduler tick or a concurrent admin click won the race.
-                Log::info('broadcast.scheduler.race_lost', [
+                // A due campaign can be blocked by approval, expiry or invalid
+                // content, not just a concurrent status transition. Only write
+                // the reason if this exact scheduled occurrence is still due.
+                $changed = Broadcast::query()
+                    ->whereKey($broadcast->id)
+                    ->where('status', BroadcastStatus::Scheduled)
+                    ->where('scheduled_at', $broadcast->scheduled_at)
+                    ->update(['failure_reason' => $e->getMessage()]);
+                if ($changed) {
+                    $blocked++;
+                    Log::warning('broadcast.scheduler.blocked', [
+                        'broadcast_id' => $broadcast->id,
+                        'reason' => $e->getMessage(),
+                    ]);
+                }
+            } catch (Throwable $e) {
+                // A broken campaign must not prevent the rest from running.
+                $errors++;
+                report($e);
+                Log::error('broadcast.scheduler.error', [
                     'broadcast_id' => $broadcast->id,
-                    'reason' => $e->getMessage(),
+                    'exception' => $e::class,
                 ]);
             }
         }
 
-        return ['started' => $started, 'materialized' => $materialized];
+        return ['started' => $started, 'materialized' => $materialized, 'blocked' => $blocked, 'errors' => $errors];
     }
 
     /**
@@ -94,6 +115,10 @@ final class BroadcastScheduler
                     ->where('parent_broadcast_id', $locked->id)
                     ->where('occurrence_at', $occurrenceAt)
                     ->exists()) {
+                    // Validate BEFORE creating a child or advancing the parent.
+                    // In particular, missing Owner approval must not consume an
+                    // occurrence or accumulate unsendable duplicate campaigns.
+                    $this->lifecycle->assertCanStart($locked);
                     $child = $this->lifecycle->duplicate($locked);
                     $child->forceFill([
                         'parent_broadcast_id' => $locked->id,
@@ -105,6 +130,7 @@ final class BroadcastScheduler
 
                 $locked->forceFill([
                     'scheduled_at' => $this->nextOccurrence->next($locked->recurrence, now()),
+                    'failure_reason' => null,
                 ])->save();
 
                 return $child;

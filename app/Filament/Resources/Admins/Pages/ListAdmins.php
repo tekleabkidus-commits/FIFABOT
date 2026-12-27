@@ -10,10 +10,20 @@ class ListAdmins extends ListRecords
 {
     protected static string $resource = AdminResource::class;
 
+    public function getTitle(): string
+    {
+        return 'Team';
+    }
+
+    public function getSubheading(): string
+    {
+        return 'Who can open this panel, and what they may do.';
+    }
+
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make(),
+            CreateAction::make()->label('Add person'),
         ];
     }
 }

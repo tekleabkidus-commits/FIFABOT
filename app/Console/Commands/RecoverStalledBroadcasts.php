@@ -36,6 +36,11 @@ class RecoverStalledBroadcasts extends Command
             ->get();
 
         foreach ($stalled as $broadcast) {
+            // Everyone left is waiting for quiet hours or tomorrow's limit.
+            if ($snapshot->nextDueAt($broadcast->id)?->isFuture() && ! $snapshot->hasExpiredClaims($broadcast->id)) {
+                continue;
+            }
+
             // Touch the heartbeat so the next tick doesn't double-dispatch
             // before this dispatch had a chance to run.
             $broadcast->forceFill(['updated_at' => now()])->save();

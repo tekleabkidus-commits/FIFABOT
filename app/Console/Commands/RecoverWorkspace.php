@@ -13,21 +13,27 @@ use Illuminate\Support\Facades\DB;
 
 class RecoverWorkspace extends Command
 {
+    /** Work queued more recently than this is presumably still waiting for a worker. */
+    private const STILL_QUEUED_MINUTES = 2;
+
     protected $signature = 'workspace:recover';
 
     protected $description = 'Recover durable inbound updates and interrupted campaign/journey work';
 
     public function handle(): int
     {
-        DB::table('telegram_updates')->where('status', 'processing')->where('claimed_at', '<', now()->subMinutes(5))->update(['status' => 'pending']);
+        DB::table('telegram_updates')->where('status', 'processing')->where('claimed_at', '<', now()->subMinutes(5))->update(['status' => 'pending', 'updated_at' => now()->subMinutes(self::STILL_QUEUED_MINUTES)]);
         DB::table('telegram_updates')->where('status', 'pending')->where('attempts', '>=', 10)->update(['status' => 'failed', 'updated_at' => now()]);
-        DB::table('telegram_updates')->where('status', 'pending')->orderBy('id')->limit(1000)->get()->each(function ($row) {
+        DB::table('telegram_updates')->where('status', 'pending')->where('updated_at', '<=', now()->subMinutes(self::STILL_QUEUED_MINUTES))->orderBy('id')->limit(1000)->get()->each(function ($row) {
             DB::table('telegram_updates')->where('id', $row->id)->update(['updated_at' => now()]);
             ProcessTelegramUpdate::dispatch(json_decode($row->payload, true))->onQueue(config('telegram.queues.interactive'));
         });
-        DB::table('direct_message_deliveries')->where('status', 'sending')->where('claimed_at', '<', now()->subMinutes(5))->update(['status' => 'pending', 'available_at' => now()]);
+        DB::table('direct_message_deliveries')->where('status', 'sending')->where('claimed_at', '<', now()->subMinutes(5))->update(['status' => 'pending', 'available_at' => now(), 'updated_at' => now()->subMinutes(self::STILL_QUEUED_MINUTES)]);
         DB::table('direct_message_deliveries')->where('status', 'pending')->where('attempts', '>=', 3)->update(['status' => 'failed', 'last_error' => 'Recovery retry budget exhausted', 'updated_at' => now()]);
-        DB::table('direct_message_deliveries')->where('status', 'pending')->where('available_at', '<=', now())->orderBy('created_at')->limit(1000)->get()->each(fn ($row) => SendDirectMessageJob::dispatch($row->user_id, $row->admin_id ?? 0, $row->text, $row->id)->onQueue(config('telegram.queues.interactive')));
+        DB::table('direct_message_deliveries')->where('status', 'pending')->where('available_at', '<=', now())->where('updated_at', '<=', now()->subMinutes(self::STILL_QUEUED_MINUTES))->orderBy('created_at')->limit(1000)->get()->each(function ($row) {
+            DB::table('direct_message_deliveries')->where('id', $row->id)->update(['updated_at' => now()]);
+            SendDirectMessageJob::dispatch($row->user_id, $row->admin_id ?? 0, $row->text, $row->id)->onQueue(config('telegram.queues.interactive'));
+        });
         Broadcast::query()->where('status', 'preparing')->where('updated_at', '<', now()->subSeconds(780))->limit(100)->get()->each(fn ($b) => PrepareBroadcastJob::dispatch($b->id)->onQueue(config('telegram.queues.broadcast')));
         AutomationStepDelivery::query()->whereIn('status', ['sent', 'failed'])->whereHas('state', fn ($q) => $q->where('status', 'active')->whereNull('next_step_at'))
             ->with('state.automation.steps', 'step')->limit(1000)->get()->each(function ($d) {

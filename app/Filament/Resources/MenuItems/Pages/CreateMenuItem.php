@@ -2,12 +2,15 @@
 
 namespace App\Filament\Resources\MenuItems\Pages;
 
+use App\Filament\Concerns\PlainFormPage;
 use App\Filament\Resources\MenuItems\MenuItemResource;
 use App\Filament\Support\FormMedia;
 use Filament\Resources\Pages\CreateRecord;
 
 class CreateMenuItem extends CreateRecord
 {
+    use PlainFormPage;
+
     protected static string $resource = MenuItemResource::class;
 
     /** @var array<string, array{label: ?string, reply_text: ?string}> */

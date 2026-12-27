@@ -7,6 +7,7 @@ namespace App\Services\Bot;
 use App\Enums\BotLanguage;
 use App\Enums\MenuActionType;
 use App\Models\MenuItem;
+use App\Services\Rewards\RewardService;
 use App\Services\SettingsService;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -45,6 +46,7 @@ final class MenuRenderer
                 $rows = array_merge($rows, $this->keyboard($extra, $lang, backTo: null)['inline_keyboard']);
             }
         }
+
         return ['inline_keyboard' => $rows];
     }
 
@@ -81,15 +83,19 @@ final class MenuRenderer
             $rows[] = $second;
         }
 
-        $rows[] = [['text' => '🏠 Start'], ['text' => '💰 Balance']];
-        $rows[] = [['text' => '🎟 Withdraw'], ['text' => '📜 History']];
+        if (app(RewardService::class)->enabled()) {
+            $rows[] = [['text' => '🏠 Start'], ['text' => '💰 Balance']];
+            $rows[] = [['text' => '🎟 Withdraw'], ['text' => '📜 History']];
+        } else {
+            $rows[] = [['text' => '🏠 Start']];
+        }
 
         return [
             'keyboard' => $rows,
             'resize_keyboard' => true,
             'is_persistent' => true,
             'one_time_keyboard' => false,
-            'input_field_placeholder' => 'Choose Sport, Casino, Referral or Support…',
+            'input_field_placeholder' => 'Choose a service…',
         ];
     }
 
@@ -111,6 +117,7 @@ final class MenuRenderer
             if ($target !== null && $username !== '' && strcasecmp($target, $username) !== 0) {
                 return null;
             }
+
             return match (strtolower($command[1])) {
                 'start', 'menu', 'help' => 'home',
                 'sport', 'casino', 'referral', 'support', 'balance' => strtolower($command[1]),
@@ -133,6 +140,7 @@ final class MenuRenderer
             $actions[mb_strtolower($configured)] = $action;
             $actions[mb_strtolower($default)] = $action;
         }
+
         return $actions[$normalized] ?? null;
     }
 

@@ -14,7 +14,7 @@ class TrackingLinkForm
     {
         return $schema
             ->components([
-                TextInput::make('code')
+                TextInput::make('code')->label('Code')->placeholder('facebook-derby')
                     ->required()
                     ->regex(TrackingLink::CODE_PATTERN)
                     ->unique(ignoreRecord: true)
@@ -22,19 +22,18 @@ class TrackingLinkForm
                     // Spec §5.6: immutable once traffic exists — attribution never rewrites.
                     ->disabled(fn (?TrackingLink $record): bool => $record !== null
                         && ($record->clicks_count > 0 || $record->joins_count > 0))
-                    ->helperText('Letters, digits, - and _ only. Locked once the link has traffic.'),
+                    ->helperText('The end of the link. Letters, numbers, - and _. Fixed once someone uses it.'),
                 TextInput::make('name')
-                    ->label('Campaign name')
+                    ->label('Name')
                     ->required()
-                    ->maxLength(255)
-                    ->helperText('Renaming never rewrites attribution.'),
+                    ->maxLength(255),
                 Textarea::make('description')
                     ->rows(2)
                     ->maxLength(1000),
-                Toggle::make('is_active')
+                Toggle::make('is_active')->label('On')
                     ->default(true)
                     ->inline(false)
-                    ->helperText('Inactive links stop redirecting (404) and stop counting joins.'),
+                    ->helperText('A link that is off stops working for new visitors.'),
             ]);
     }
 }

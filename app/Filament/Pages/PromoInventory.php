@@ -5,13 +5,16 @@ namespace App\Filament\Pages;
 use App\Services\AuditLogger;
 use App\Services\Rewards\PromoImportService;
 use App\Services\Rewards\RewardService;
+use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Livewire\WithFileUploads;
 use Livewire\WithPagination;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Writer\XLSX\Writer;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class PromoInventory extends Page
 {
@@ -19,15 +22,31 @@ class PromoInventory extends Page
     use WithPagination;
 
     protected string $view = 'filament.pages.promo-inventory';
-    protected static ?string $navigationLabel = 'Promo Codes';
-    protected static string|\UnitEnum|null $navigationGroup = 'Rewards';
-    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-ticket';
-    protected static ?int $navigationSort = 2;
+
     public $spreadsheet;
+
     public int $denomination = 50;
+
     public string $filter = 'all';
+
     public string $lastImport = '';
+
     public string $searchTerm = '';
+
+    public function getTitle(): string
+    {
+        return 'Promo codes';
+    }
+
+    public function getSubheading(): string
+    {
+        return 'People swap their rewards for these. Each code is used once.';
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [Action::make('template')->label('Excel template')->icon('heroicon-o-arrow-down-tray')->color('gray')->action(fn () => $this->template())];
+    }
 
     public static function canAccess(): bool
     {
@@ -39,11 +58,12 @@ class PromoInventory extends Page
         abort_unless(static::canAccess(), 403);
         $this->validate([
             'spreadsheet' => ['required', 'file', 'mimes:xlsx,csv,txt', 'extensions:xlsx,csv', 'max:10240'],
-            'denomination' => ['required', 'integer', 'in:50,100,500'],
+            'denomination' => ['required', 'integer', Rule::in(RewardService::DENOMINATIONS)],
         ]);
         $allowed = app(RewardService::class)->denominations();
         if (! in_array($this->denomination, $allowed, true)) {
-            $this->addError('denomination', 'This denomination is disabled in Reward Settings.');
+            $this->addError('denomination', 'This amount is switched off in Rewards › Setup.');
+
             return;
         }
         try {
@@ -54,6 +74,7 @@ class PromoInventory extends Page
             $this->addError('spreadsheet', str_starts_with($message, 'Promo upload: ')
                 ? substr($message, strlen('Promo upload: '))
                 : 'Import failed. Verify the file is a valid XLSX or CSV and try again.');
+
             return;
         }
 
@@ -61,17 +82,18 @@ class PromoInventory extends Page
             'batch' => $result['batch'], 'imported' => $result['imported'],
             'duplicates' => $result['duplicates'], 'invalid' => $result['invalid'],
         ]);
-        $this->lastImport = "Imported {$result['imported']} codes. Skipped {$result['duplicates']} duplicates and {$result['invalid']} invalid rows.";
+        $this->lastImport = "Added {$result['imported']} codes. Skipped {$result['duplicates']} duplicates and {$result['invalid']} invalid rows.";
         $this->reset('spreadsheet');
         if ($result['imported'] === 0) {
             Notification::make()
-                ->title('No new promo codes imported')
-                ->body($this->lastImport.' Check the codes and the enabled values in Reward Settings.')
+                ->title('No new codes found')
+                ->body($this->lastImport.' Check the codes, and the amounts switched on in Rewards › Setup.')
                 ->warning()
                 ->send();
+
             return;
         }
-        Notification::make()->title('Promo code import complete')->body($this->lastImport)->success()->send();
+        Notification::make()->title('Codes added')->body($this->lastImport)->success()->send();
     }
 
     public function setFilter(string $value): void
@@ -101,7 +123,7 @@ class PromoInventory extends Page
         }
     }
 
-    public function template(): \Symfony\Component\HttpFoundation\BinaryFileResponse
+    public function template(): BinaryFileResponse
     {
         abort_unless(static::canAccess(), 403);
         $path = tempnam(sys_get_temp_dir(), 'fifabot-promo-').'.xlsx';
@@ -131,12 +153,14 @@ class PromoInventory extends Page
             ->when($this->searchTerm !== '' && ! ctype_digit($this->searchTerm), fn ($q) => $q->whereRaw('1=0'))
             ->select('p.id', 'p.denomination_cents', 'p.status', 'p.import_batch_id', 'p.issued_at', 'p.created_at', 'u.tg_chat_id')
             ->orderByDesc('p.id')->paginate(25);
+        $byStatus = $stock->groupBy('status')->map->sum('count');
+
         return [
-            'stock' => $stock, 'codes' => $codes,
-            'inventoryTotal' => DB::table('promo_codes')->count(),
-            'inventoryAvailable' => DB::table('promo_codes')->where('status', 'available')->count(),
-            'inventoryIssued' => DB::table('promo_codes')->where('status', 'issued')->count(),
-            'inventoryDisabled' => DB::table('promo_codes')->where('status', 'disabled')->count(),
+            'codes' => $codes,
+            'ready' => $stock->where('status', 'available')->pluck('count', 'denomination_cents'),
+            'denominations' => app(RewardService::class)->denominations(),
+            'issuedTotal' => (int) ($byStatus['issued'] ?? 0),
+            'tz' => config('app.display_timezone'),
         ];
     }
 }

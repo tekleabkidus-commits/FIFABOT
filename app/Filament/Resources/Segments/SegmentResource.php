@@ -18,49 +18,42 @@ use Filament\Tables\Table;
 
 class SegmentResource extends Resource
 {
-    protected static ?int $navigationSort = 3;
-
     protected static ?string $model = AudienceSegment::class;
 
-    protected static ?string $navigationLabel = 'Saved audiences';
-
-    protected static string|\UnitEnum|null $navigationGroup = 'Audience';
-
-    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-bookmark';
+    protected static ?string $modelLabel = 'audience';
 
     public static function form(Schema $schema): Schema
     {
-        return $schema->components([
-            Section::make('Audience details')
-                ->description('Save a clear name and an optional description. You can reuse this group when creating campaigns.')
+        return $schema->columns(1)->components([
+            Section::make('Audience')
                 ->columns(2)
                 ->schema([
                     TextInput::make('name')
-                        ->label('Audience name')
+                        ->label('Name')
                         ->placeholder('e.g. Recently active members')
                         ->required()
                         ->maxLength(200),
                     Textarea::make('description')
                         ->label('Description')
-                        ->placeholder('Who should this audience include?')
+                        ->placeholder('Optional')
                         ->rows(3)
                         ->maxLength(500),
                 ]),
-            Section::make('Matching rules')
-                ->description('Only people meeting the criteria are included. Blocked or unsubscribed people are still excluded by the sending policy.')
+            Section::make('Who is in it')
+                ->description('People who blocked the bot or switched promotions off are always left out.')
                 ->columns(2)
                 ->schema([
                     TextInput::make('filter.active_last_days')
-                        ->label('Active within the last N days')
+                        ->label('Active in the last … days')
                         ->numeric()
                         ->minValue(1),
                     TextInput::make('filter.inactive_days')
-                        ->label('Inactive for at least N days')
+                        ->label('Quiet for at least … days')
                         ->numeric()
                         ->minValue(1),
                     TextInput::make('filter.source')
-                        ->label('Acquisition source')
-                        ->placeholder('Any source')
+                        ->label('Came from')
+                        ->placeholder('Anywhere')
                         ->maxLength(100),
                 ]),
         ]);
@@ -75,12 +68,12 @@ class SegmentResource extends Resource
             TextColumn::make('audience')
                 ->state(fn (AudienceSegment $record) => app(AudienceQuery::class)->estimatedCount($record->filter))
                 ->numeric()
-                ->label('Reachable people'),
-            TextColumn::make('updated_at')->since(),
+                ->label('People'),
+            TextColumn::make('updated_at')->label('Changed')->since()->visibleFrom('md'),
         ])
             ->recordActions([EditAction::make(), DeleteAction::make()])
-            ->emptyStateHeading('Find your people')
-            ->emptyStateDescription('Save an audience once and reuse it in future campaigns.');
+            ->emptyStateHeading('No audiences yet')
+            ->emptyStateDescription('Save a group once and pick it in any campaign.');
     }
 
     public static function getPages(): array

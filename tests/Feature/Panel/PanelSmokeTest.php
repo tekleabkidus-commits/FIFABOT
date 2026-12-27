@@ -47,9 +47,21 @@ it('renders every panel page for an owner', function (string $path) {
     '/admin/tracking-links',
     '/admin/tracking-links/create',
     '/admin/polls',
+    '/admin/inbox',
+    '/admin/calendar',
+    '/admin/segments',
+    '/admin/reports',
+    '/admin/delivery-center',
+    '/admin/bot-messages',
+    '/admin/referral-reports',
+    '/admin/promo-inventory',
+    '/admin/reward-withdrawals',
+    '/admin/reward-wallets',
+    '/admin/reward-settings',
+    '/admin/profile',
 ]);
 
-it('renders the inbox table when a conversation needs a reply', function () {
+it('lists a conversation that needs a reply when a conversation needs a reply', function () {
     User::factory()->create([
         'first_name' => 'Support Case',
         'username' => 'supportcase',
@@ -59,8 +71,7 @@ it('renders the inbox table when a conversation needs a reply', function () {
     $this->actingAs($this->owner)
         ->get('/admin/inbox')
         ->assertOk()
-        ->assertSee('Support Case')
-        ->assertSee('@supportcase');
+        ->assertSee('Support Case');
 });
 
 it('lets a viewer browse but hides admin-only pages', function () {

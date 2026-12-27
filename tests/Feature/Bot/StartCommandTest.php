@@ -7,6 +7,7 @@ use App\Models\MediaFile;
 use App\Models\MenuItem;
 use App\Models\MenuItemTranslation;
 use App\Models\User;
+use App\Services\Rewards\RewardService;
 use App\Services\SettingsService;
 use Database\Seeders\SettingsSeeder;
 use Illuminate\Support\Facades\Event;
@@ -71,9 +72,9 @@ it('attaches the main menu keyboard to the welcome when menus exist', function (
 
     $keyboard = fakeTelegram()->lastSentTo(2001)['params']['reply_markup'];
 
-    expect($keyboard['inline_keyboard'])->toHaveCount(2)
-        ->and($keyboard['inline_keyboard'][0][0]['text'])->toContain('Sport')
-        ->and($keyboard['inline_keyboard'][0][1]['text'])->toContain('Casino');
+    expect($keyboard['is_persistent'])->toBeTrue()
+        ->and($keyboard['keyboard'][0][0]['text'])->toContain('Sport')
+        ->and($keyboard['keyboard'][0][1]['text'])->toContain('Casino');
 });
 
 it('sends welcome media and persists the telegram file_id for reuse', function () {
@@ -93,4 +94,15 @@ it('sends welcome media and persists the telegram file_id for reuse', function (
     postWebhook(telegramMessageUpdate(2002, '/start'));
 
     expect(fakeTelegram()->lastSentTo(2002)['params']['photo'])->toBe($media->tg_file_id);
+});
+
+it('keeps rewards on and the custom menu switched off by default', function () {
+    $service = app(RewardService::class);
+    expect($service->enabled())->toBeTrue()
+        ->and($service->withdrawalsEnabled())->toBeTrue()
+        ->and(app(SettingsService::class)->get('rewards.extra_menu_enabled', false))->toBeFalse();
+    postWebhook(telegramMessageUpdate(2005, '/start'));
+    $params = fakeTelegram()->lastSentTo(2005)['params'];
+    expect($params['text'])->toContain('?start=ref_')
+        ->and(json_encode($params['reply_markup']))->toContain('Balance');
 });

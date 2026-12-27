@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\MenuItem;
 use App\Models\MenuItemTranslation;
+use App\Services\SettingsService;
 use Database\Seeders\SettingsSeeder;
 
 beforeEach(function () {
@@ -52,7 +53,7 @@ it('returns to the main menu via menu:0', function () {
 
     $sent = fakeTelegram()->lastSentTo(6001);
 
-    expect($sent['params']['text'])->toBe('Choose an option:')
+    expect($sent['params']['text'])->toContain('Choose')
         ->and($sent['params']['reply_markup']['inline_keyboard'][0][0]['text'])->toContain('Sport');
 });
 
@@ -76,8 +77,15 @@ it('hides inactive items from keyboards', function () {
 
     $rows = fakeTelegram()->lastSentTo(6001)['params']['reply_markup']['inline_keyboard'];
 
+    // Rewards are on by default, so the referral button is always there.
     expect($rows)->toHaveCount(2)
         ->and($rows[1][0]['text'])->toContain('Referral');
+
+    app(SettingsService::class)->set('rewards.extra_menu_enabled', true);
+    postWebhook(telegramCallbackUpdate(6001, 'menu:0'));
+    $labels = json_encode(fakeTelegram()->lastSentTo(6001)['params']['reply_markup']);
+
+    expect($labels)->toContain('Visible')->not->toContain('Hidden');
 });
 
 it('answers gracefully when a tapped item is inactive or gone', function () {

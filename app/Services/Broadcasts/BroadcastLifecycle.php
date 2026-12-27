@@ -51,6 +51,7 @@ final class BroadcastLifecycle
         $this->transition($broadcast, BroadcastStatus::Scheduled, [
             'scheduled_at' => $at,
             'recurrence' => $recurrence,
+            'failure_reason' => null,
         ]);
 
         $this->audit->log('broadcast.scheduled', $broadcast, [
@@ -61,7 +62,7 @@ final class BroadcastLifecycle
 
     public function unschedule(Broadcast $broadcast): void
     {
-        $this->transition($broadcast, BroadcastStatus::Draft, ['scheduled_at' => null]);
+        $this->transition($broadcast, BroadcastStatus::Draft, ['scheduled_at' => null, 'recurrence' => null, 'failure_reason' => null]);
         $this->audit->log('broadcast.unscheduled', $broadcast);
     }
 
@@ -74,18 +75,14 @@ final class BroadcastLifecycle
     {
         DB::transaction(function () use ($broadcast) {
             $broadcast = Broadcast::query()->lockForUpdate()->findOrFail($broadcast->id);
-            if ($broadcast->type === BroadcastType::Poll && ! (app(SettingsService::class)->get('features', [])['polls'] ?? true)) {
-                throw new InvalidBroadcastTransition('Polls are disabled');
+            if ($broadcast->isRecurring()) {
+                throw new InvalidBroadcastTransition('A recurring template must stay scheduled; send an occurrence instead.');
             }
-            $threshold = (int) app(SettingsService::class)->get('campaigns.approval_threshold', 1000);
-            if (app(AudienceQuery::class)->estimatedCount($broadcast->audience_filter) >= $threshold && ! $broadcast->approved_at) {
-                throw new InvalidBroadcastTransition('An Owner must approve this campaign before sending');
-            }
-            app(CampaignValidator::class)->validate($broadcast);
+            $this->assertCanStart($broadcast);
             $claimed = Broadcast::query()
                 ->whereKey($broadcast->id)
                 ->whereIn('status', [BroadcastStatus::Draft->value, BroadcastStatus::Scheduled->value])
-                ->update(['status' => BroadcastStatus::Preparing->value, 'started_at' => now()]);
+                ->update(['status' => BroadcastStatus::Preparing->value, 'started_at' => now(), 'failure_reason' => null]);
 
             if ($claimed === 0) {
                 throw InvalidBroadcastTransition::alreadyStarted($broadcast->id);
@@ -98,6 +95,19 @@ final class BroadcastLifecycle
 
         PrepareBroadcastJob::dispatch($broadcast->id)
             ->onQueue(config('telegram.queues.broadcast'));
+    }
+
+    /** Preflight without changing state; also used before cloning recurring templates. */
+    public function assertCanStart(Broadcast $broadcast): void
+    {
+        if ($broadcast->type === BroadcastType::Poll && ! (app(SettingsService::class)->get('features', [])['polls'] ?? true)) {
+            throw new InvalidBroadcastTransition('Polls are disabled');
+        }
+        $threshold = (int) app(SettingsService::class)->get('campaigns.approval_threshold', 1000);
+        if (app(AudienceQuery::class)->estimatedCount($broadcast->audience_filter) >= $threshold && ! $broadcast->approved_at) {
+            throw new InvalidBroadcastTransition('An Owner must approve this campaign before sending');
+        }
+        app(CampaignValidator::class)->validate($broadcast);
     }
 
     public function cancel(Broadcast $broadcast): void

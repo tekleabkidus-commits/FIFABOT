@@ -20,7 +20,7 @@ final class BotLocaleResolver
     }
 
     /**
-     * @param Collection<int, covariant \Illuminate\Database\Eloquent\Model> $translations
+     * @param  Collection<int, covariant \Illuminate\Database\Eloquent\Model>  $translations
      */
     public function pickTranslation(Collection $translations, BotLanguage $lang): ?object
     {

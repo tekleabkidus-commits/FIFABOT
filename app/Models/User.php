@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -46,6 +47,27 @@ class User extends Model
             'in_channel' => 'boolean',
             'channel_checked_at' => 'datetime',
         ];
+    }
+
+    /** Find people the way admins look for them: name, @username or Telegram ID. */
+    public function scopeMatching(Builder $query, string $search): void
+    {
+        $search = ltrim(trim($search), '@');
+
+        if ($search === '') {
+            return;
+        }
+
+        $like = '%'.addcslashes($search, '%_\\').'%';
+
+        $query->where(function (Builder $query) use ($search, $like): void {
+            $query->where('first_name', 'ilike', $like)->orWhere('username', 'ilike', $like);
+
+            // 18 digits always fit the BIGINT column.
+            if (ctype_digit($search) && strlen($search) <= 18) {
+                $query->orWhere('tg_chat_id', (int) $search);
+            }
+        });
     }
 
     public function referredBy(): BelongsTo

@@ -9,17 +9,28 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Redis;
 use RuntimeException;
 
+/**
+ * Global send pacing shared by every worker (hard rule 4). Redis answers with
+ * the exact time left until the next free slot, so workers sleep precisely
+ * that long instead of polling and the configured rate is really reached.
+ */
 final class TelegramRateLimiter
 {
+    /** Wake-up overshoot, in ms, that the next slot may absorb. */
+    private const SLACK_MS = 5;
+
+    private const MAX_SLEEP_MS = 1000;
+
     private const ACQUIRE = <<<'LUA'
  local t=tonumber(ARGV[1])
  local pause=tonumber(redis.call('GET',KEYS[1]) or '0')
  local next=tonumber(redis.call('GET',KEYS[2]) or '0')
  local chat=tonumber(redis.call('GET',KEYS[3]) or '0')
- if pause>t or next>t or chat>t then return 0 end
- redis.call('PSETEX',KEYS[2],300000,t+tonumber(ARGV[2]))
+ local due=math.max(pause,next,chat)
+ if due>t then return math.ceil(due-t) end
+ redis.call('PSETEX',KEYS[2],300000,math.max(next,t-tonumber(ARGV[4]))+tonumber(ARGV[2]))
  if ARGV[3]=='1' then redis.call('PSETEX',KEYS[3],300000,t+1000) end
- return 1
+ return 0
  LUA;
 
     private float $clockStart;
@@ -43,16 +54,25 @@ final class TelegramRateLimiter
 
     public function tryAcquire(?int $chatId = null): bool
     {
-        return (bool) Redis::eval(self::ACQUIRE, 3, 'telegram:rl:paused_until', 'telegram:rl:next', 'telegram:rl:chat:'.($chatId ?? 'none'), (string) $this->clock(), (string) (1000 / $this->rate()), $chatId === null ? '0' : '1');
+        return $this->reserve($chatId) === 0;
+    }
+
+    /** Take the next slot (0), or learn how many milliseconds are left until one opens. */
+    private function reserve(?int $chatId): int
+    {
+        return (int) Redis::eval(self::ACQUIRE, 3, 'telegram:rl:paused_until', 'telegram:rl:next', 'telegram:rl:chat:'.($chatId ?? 'none'), (string) $this->clock(), (string) (1000 / $this->rate()), $chatId === null ? '0' : '1', (string) self::SLACK_MS);
     }
 
     public function acquire(int $maxWaitSeconds = 60, ?int $chatId = null): void
     {
         $deadline = microtime(true) + $maxWaitSeconds;
-        while (! $this->tryAcquire($chatId)) {
+
+        while (($wait = $this->reserve($chatId)) > 0) {
             if (microtime(true) >= $deadline) {
                 throw new RuntimeException('Telegram send capacity unavailable');
-            }usleep(50000);
+            }
+
+            usleep(min($wait, self::MAX_SLEEP_MS) * 1000);
         }
     }
 

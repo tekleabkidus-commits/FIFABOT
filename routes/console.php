@@ -6,10 +6,12 @@ use App\Models\AutomationStepDelivery;
 use App\Models\TelegramMessage;
 use Illuminate\Support\Facades\Schedule;
 
-// Spec §2: Laravel Scheduler runs every minute in production (cron).
+// Laravel Cloud must enable its Scheduler (or a server cron must run
+// schedule:run every minute). Independent campaign tasks must not wait
+// behind a slow recovery pass. Shared cache + mutexes prevent overlap.
+Schedule::command('broadcasts:process-due')->everyMinute()->withoutOverlapping()->onOneServer()->runInBackground();
+Schedule::command('automations:run')->everyMinute()->withoutOverlapping()->onOneServer()->runInBackground();
 Schedule::command('workspace:recover')->everyMinute()->withoutOverlapping()->onOneServer();
-Schedule::command('broadcasts:process-due')->everyMinute()->withoutOverlapping()->onOneServer();
-Schedule::command('automations:run')->everyMinute()->withoutOverlapping()->onOneServer();
 
 // HARDENING §3: revive chunk chains whose worker died (safe to re-dispatch —
 // stream claims are atomic and finished recipients are skipped).

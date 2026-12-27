@@ -16,136 +16,136 @@ final class BotMessageCatalog
     {
         return [
             'welcome' => [
-                'group'=>'Onboarding','title'=>'Welcome message','description'=>'Sent after /start or a successful channel join. Main reply keyboard is attached.',
-                'text'=>"Welcome to FIFA Bot, {first_name}! ⚽\nUse the menu below to explore matches, promos and more.\n\n🎁 Your referral link: {referral_link}\nTap Referral to check your earnings and withdraw rewards.",
-                'tokens'=>['first_name','referral_link'],
+                'group' => 'Welcome', 'title' => 'Welcome', 'description' => 'After someone presses Start or joins your channel.',
+                'text' => "Welcome to FIFA Bot, {first_name}! ⚽\nUse the menu below to explore matches, promos and more.",
+                'tokens' => ['first_name', 'referral_link'],
             ],
             'referral_promo' => [
-                'group'=>'Onboarding','title'=>'Second referral-promotion message','description'=>'Optional follow-up after the welcome. Disabled by default until approved.',
-                'text'=>"🎁 Invite friends to FIFA Bot!\nYour personal referral link: {referral_link}",
-                'tokens'=>['first_name','referral_link','reward_amount'],'optional'=>true,
+                'group' => 'Welcome', 'title' => 'Invite reminder', 'description' => 'Right after the welcome, if you switch it on.',
+                'text' => "🎁 Invite friends to FIFA Bot!\nYour personal referral link: {referral_link}",
+                'tokens' => ['first_name', 'referral_link', 'reward_amount'], 'optional' => true,
             ],
             'join_gate' => [
-                'group'=>'Onboarding','title'=>'Mandatory join-channel prompt','description'=>'Shown before access when Telegram membership cannot be confirmed.',
-                'text'=>"To use the FIFA Bot, please join our channel first. 📣\nTap \"Join channel\", then \"I've joined ✅\".",'tokens'=>[],
+                'group' => 'Welcome', 'title' => 'Join the channel', 'description' => 'Before anything else, when a channel is set.',
+                'text' => "👋 One quick step first: join our channel.\nTap \"Join channel\", then \"I've joined ✅\".", 'tokens' => [],
             ],
             'main_menu' => [
-                'group'=>'Onboarding','title'=>'Main menu heading','description'=>'Sent on the Home / Menu button.',
-                'text'=>'Welcome to FIFA Bot. Choose a service:','tokens'=>['first_name'],
+                'group' => 'Welcome', 'title' => 'Main menu', 'description' => 'When someone opens the menu again.',
+                'text' => 'Welcome to FIFA Bot. Choose a service:', 'tokens' => ['first_name'],
             ],
             'referral_overview' => [
-                'group'=>'Referral','title'=>'Referral dashboard',
-                'description'=>'Displayed when users tap Referral; values are filled from the wallet.',
-                'text'=>"🎁 FIFA Bot Referral Rewards\n\nEarn {reward_amount} ETB for every eligible new referral.\n\nAvailable: {balance} ETB\nInvited users: {referrals}\nQualified referrals: {qualified}\nLifetime earned: {earned} ETB\nWithdrawals: {withdrawals}",
-                'tokens'=>['reward_amount','balance','referrals','qualified','earned','withdrawals'],
+                'group' => 'Invite friends', 'title' => 'Invite overview',
+                'description' => 'When someone taps Referral.',
+                'text' => "🎁 Invite friends, earn rewards\n\nYou get {reward_amount} ETB for every new friend who joins.\n\nBalance: {balance} ETB\nFriends invited: {referrals}\nFriends counted: {qualified}\nEarned so far: {earned} ETB\nWithdrawals: {withdrawals}",
+                'tokens' => ['reward_amount', 'balance', 'referrals', 'qualified', 'earned', 'withdrawals'],
             ],
             'referral_link' => [
-                'group'=>'Referral','title'=>'Personal referral link','description'=>'Sent when users request their invitation link.',
-                'text'=>"🔗 Your personal referral link\n{referral_link}\n\nShare this link with friends. Only new users who verify channel membership count.\nInvited: {referrals} | Qualified: {qualified}\nReward per eligible referral: {reward_amount} ETB.",
-                'tokens'=>['referral_link','referrals','qualified','reward_amount'],
+                'group' => 'Invite friends', 'title' => 'Invite link', 'description' => 'When someone asks for their link.',
+                'text' => "🔗 Your invite link\n{referral_link}\n\nShare it with friends. You earn {reward_amount} ETB when a new friend joins our channel.\n\nInvited: {referrals} · Counted: {qualified}",
+                'tokens' => ['referral_link', 'referrals', 'qualified', 'reward_amount'],
             ],
             'wallet_balance' => [
-                'group'=>'Referral','title'=>'Wallet balance','description'=>'Shows balance, earnings and redeemed totals.',
-                'text'=>"💰 Referral Wallet\n\nAvailable: {balance} ETB\nEarned: {earned} ETB\nRedeemed: {redeemed} ETB{status_note}",
-                'tokens'=>['balance','earned','redeemed','status_note'],
+                'group' => 'Invite friends', 'title' => 'Balance', 'description' => 'When someone taps Balance.',
+                'text' => "💰 Your balance: {balance} ETB\n\nEarned: {earned} ETB\nWithdrawn: {redeemed} ETB{status_note}",
+                'tokens' => ['balance', 'earned', 'redeemed', 'status_note'],
             ],
             'referral_disabled' => [
-                'group'=>'Referral','title'=>'Referral program unavailable','description'=>'Shown when referrals are switched off.',
-                'text'=>'Referrals are currently unavailable.','tokens'=>[],
+                'group' => 'Invite friends', 'title' => 'Invites are off', 'description' => 'When rewards are switched off.',
+                'text' => 'Invite rewards are not running right now.', 'tokens' => [],
             ],
             'referral_link_disabled' => [
-                'group'=>'Referral','title'=>'Referral link unavailable','description'=>'Shown when a referral link cannot currently be issued.',
-                'text'=>'Referrals are temporarily disabled.','tokens'=>[],
+                'group' => 'Invite friends', 'title' => 'No link right now', 'description' => 'When a link cannot be given.',
+                'text' => 'Invite links are not available right now.', 'tokens' => [],
             ],
             'withdrawal_options' => [
-                'group'=>'Redemptions','title'=>'Choose redemption amount','description'=>'Sent with clickable 50, 100, 500 ETB buttons.',
-                'text'=>"🎟 Redeem Referral Rewards\n\nAvailable balance: {balance} ETB\nChoose an amount below. An available single-use promo code will be issued. If codes are out of stock, your balance will NOT be deducted.",
-                'tokens'=>['balance'],
+                'group' => 'Rewards', 'title' => 'Choose an amount', 'description' => 'When someone taps Withdraw.',
+                'text' => "🎟 Withdraw your rewards\n\nBalance: {balance} ETB\nPick an amount and you get a promo code. If codes run out, your balance stays the same.",
+                'tokens' => ['balance'],
             ],
             'withdrawal_disabled' => [
-                'group'=>'Redemptions','title'=>'Withdrawals disabled','description'=>'Shown when redemptions are turned off.',
-                'text'=>'Reward redemptions are temporarily unavailable.','tokens'=>[],
+                'group' => 'Rewards', 'title' => 'Withdrawals are off', 'description' => 'When withdrawals are switched off.',
+                'text' => 'Withdrawals are not available right now.', 'tokens' => [],
             ],
             'withdrawal_issued' => [
-                'group'=>'Redemptions','title'=>'Successful promo-code withdrawal','description'=>'Contains an issued private code. Never remove {code} or {brand} without understanding the consequences.',
-                'text'=>"✅ Your {amount} ETB promo code:\n{code}\n\nUse this code in your {brand} account. Keep it private. You can recover it from Withdrawal History.",
-                'tokens'=>['amount','code','brand'],
+                'group' => 'Rewards', 'title' => 'Here is your code', 'description' => 'Carries the promo code. Keep {code} in the text.',
+                'text' => "✅ Your {amount} ETB promo code:\n{code}\n\nUse it in your {brand} account and keep it private. You can find it again under History.",
+                'tokens' => ['amount', 'code', 'brand'],
             ],
             'withdrawal_no_stock' => [
-                'group'=>'Redemptions','title'=>'No promo codes in stock','description'=>'Balance stays unchanged.',
-                'text'=>"⏳ {amount} ETB promo codes are temporarily unavailable. Please wait and try again. Your balance is unchanged.",
-                'tokens'=>['amount'],
+                'group' => 'Rewards', 'title' => 'Out of codes', 'description' => 'The balance stays the same.',
+                'text' => '⏳ {amount} ETB codes have run out for now. Please try again later. Your balance has not changed.',
+                'tokens' => ['amount'],
             ],
             'withdrawal_insufficient' => [
-                'group'=>'Redemptions','title'=>'Insufficient balance','description'=>'Sent if the user lacks credits.',
-                'text'=>'Your referral balance is below {amount} ETB. Invite more friends to earn rewards.','tokens'=>['amount'],
+                'group' => 'Rewards', 'title' => 'Balance too low', 'description' => 'When there is not enough to withdraw.',
+                'text' => 'You need {amount} ETB for this. Invite more friends to earn it.', 'tokens' => ['amount'],
             ],
             'withdrawal_suspended' => [
-                'group'=>'Redemptions','title'=>'Wallet under review','description'=>'Sent when the wallet is suspended.',
-                'text'=>'Your rewards are under review. Contact support.','tokens'=>[],
+                'group' => 'Rewards', 'title' => 'Wallet frozen', 'description' => 'When you froze the wallet.',
+                'text' => 'Your rewards are being checked. Please contact support.', 'tokens' => [],
             ],
             'withdrawal_cooldown' => [
-                'group'=>'Redemptions','title'=>'Repeated withdrawal attempt','description'=>'Shown after a rapid repeat request.',
-                'text'=>'Please check Withdrawal History before requesting another promo code.','tokens'=>[],
+                'group' => 'Rewards', 'title' => 'Asked twice', 'description' => 'When someone asks again too quickly.',
+                'text' => 'You just asked for a code. Look under History before asking for another one.', 'tokens' => [],
             ],
             'withdrawal_not_eligible' => [
-                'group'=>'Redemptions','title'=>'Membership not verified for withdrawal','description'=>'Shown if channel verification is missing.',
-                'text'=>'Verify your channel membership before redeeming rewards.','tokens'=>[],
+                'group' => 'Rewards', 'title' => 'Not in the channel', 'description' => 'When someone left the channel.',
+                'text' => 'Join our channel first, then withdraw your rewards.', 'tokens' => [],
             ],
             'withdrawal_unavailable' => [
-                'group'=>'Redemptions','title'=>'Unsupported redemption','description'=>'Fallback for an unavailable redemption option.',
-                'text'=>'This redemption option is currently unavailable.','tokens'=>[],
+                'group' => 'Rewards', 'title' => 'Amount not offered', 'description' => 'When the amount is switched off.',
+                'text' => 'This amount is not available right now.', 'tokens' => [],
             ],
             'history' => [
-                'group'=>'Redemptions','title'=>'Withdrawal history','description'=>'A summary followed by the last five transaction records.',
-                'text'=>"📜 Your last {count} reward redemptions",
-                'tokens'=>['count'],
+                'group' => 'Rewards', 'title' => 'History', 'description' => 'The last five withdrawals. {entries} is the list.',
+                'text' => "📜 Your last {count} withdrawals\n\n{entries}",
+                'tokens' => ['count', 'entries'],
             ],
             'history_entry' => [
-                'group'=>'Redemptions','title'=>'Individual history entry','description'=>'Repeated for each recent redemption. {code} is the original private code.',
-                'text'=>"#{id} — {amount} ETB ({status})\nCode: {code}\nDate: {date}",
-                'tokens'=>['id','amount','status','code','date'],
+                'group' => 'Rewards', 'title' => 'One line of the history', 'description' => 'How each withdrawal looks in the list.',
+                'text' => "#{id} — {amount} ETB ({status})\nCode: {code}\nDate: {date}",
+                'tokens' => ['id', 'amount', 'status', 'code', 'date'],
             ],
             'history_empty' => [
-                'group'=>'Redemptions','title'=>'No withdrawal history','description'=>'Shown when the user has no redemptions.',
-                'text'=>'No redemptions yet.','tokens'=>[],
+                'group' => 'Rewards', 'title' => 'Empty history', 'description' => 'When there are no withdrawals.',
+                'text' => 'No withdrawals yet.', 'tokens' => [],
             ],
             'external_open' => [
-                'group'=>'Navigation','title'=>'Open Sport / Casino / Support','description'=>'Sent when a configured HTTPS link exists.',
-                'text'=>'Open {section} using the button below:','tokens'=>['section'],
+                'group' => 'Menu', 'title' => 'Open a link', 'description' => 'When someone taps Sport, Casino or Support.',
+                'text' => 'Tap below to open {section}:', 'tokens' => ['section'],
             ],
             'external_unavailable' => [
-                'group'=>'Navigation','title'=>'Link not configured','description'=>'Shown when the target URL is missing.',
-                'text'=>'{section} link is not configured yet.','tokens'=>['section'],
+                'group' => 'Menu', 'title' => 'Link missing', 'description' => 'When you have not set the link.',
+                'text' => '{section} is coming soon.', 'tokens' => ['section'],
             ],
             'external_disabled' => [
-                'group'=>'Navigation','title'=>'Menu option disabled','description'=>'Shown when an individual menu button is disabled.',
-                'text'=>'{section} is currently unavailable.','tokens'=>['section'],
+                'group' => 'Menu', 'title' => 'Button is off', 'description' => 'When the button is hidden.',
+                'text' => '{section} is not available right now.', 'tokens' => ['section'],
             ],
             'support_prompt' => [
-                'group'=>'Navigation','title'=>'Support conversation prompt','description'=>'Invites users to message support.',
-                'text'=>'💬 Send your question here. Our support team can reply through the admin inbox.','tokens'=>[],
+                'group' => 'Menu', 'title' => 'Support', 'description' => 'When someone taps Support.',
+                'text' => '💬 How can we help? Write your question here and our team will answer.', 'tokens' => [],
             ],
             'preferences_subscribed' => [
-                'group'=>'Preferences','title'=>'Promotions enabled','description'=>'Reply to /subscribe.',
-                'text'=>'You are subscribed. Use /preferences to choose what you receive.','tokens'=>[],
+                'group' => 'Promotions', 'title' => 'Promotions on', 'description' => 'After /subscribe.',
+                'text' => '✅ You will get our promotions. Use /preferences to choose what you receive.', 'tokens' => [],
             ],
             'preferences_unsubscribed' => [
-                'group'=>'Preferences','title'=>'Promotions paused','description'=>'Reply to /stop or /unsubscribe.',
-                'text'=>'You have paused promotional messages. Use /subscribe to receive them again.','tokens'=>[],
+                'group' => 'Promotions', 'title' => 'Promotions off', 'description' => 'After /stop.',
+                'text' => 'You will not get promotions any more. Changed your mind? Send /subscribe.', 'tokens' => [],
             ],
             'preferences_saved' => [
-                'group'=>'Preferences','title'=>'Preferences updated','description'=>'Acknowledges topics and frequency changes.',
-                'text'=>'Your preferences are saved.','tokens'=>[],
+                'group' => 'Promotions', 'title' => 'Choices saved', 'description' => 'After someone changes topics or how often.',
+                'text' => '✅ Saved.', 'tokens' => [],
             ],
             'preferences_help' => [
-                'group'=>'Preferences','title'=>'Preferences help','description'=>'Reply to /preferences.',
-                'text'=>"Your messages, your choice.\n/stop — pause promotions\n/subscribe — receive promotions\nAll bot messages are in English\n/topics general,matches,offers,news\n/frequency 1 — maximum promotions per day",
-                'tokens'=>[],
+                'group' => 'Promotions', 'title' => 'Choices', 'description' => 'After /preferences.',
+                'text' => "Your messages, your choice:\n\n/stop: no more promotions\n/subscribe: get promotions\n/topics general,matches,offers,news\n/frequency 20: most promotions per day",
+                'tokens' => [],
             ],
             'language_notice' => [
-                'group'=>'Preferences','title'=>'Language command response','description'=>'Reply to /language.',
-                'text'=>'This bot uses English only.','tokens'=>[],
+                'group' => 'Promotions', 'title' => 'Language', 'description' => 'After /language.',
+                'text' => 'This bot uses English only.', 'tokens' => [],
             ],
         ];
     }
@@ -161,6 +161,7 @@ final class BotMessageCatalog
         foreach (self::all() as $key => $row) {
             $result[$row['group']][$key] = $row;
         }
+
         return $result;
     }
 }

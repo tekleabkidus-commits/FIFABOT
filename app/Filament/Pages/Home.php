@@ -4,30 +4,23 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
-use App\Models\Automation;
+use App\Filament\Concerns\HasPeriod;
+use App\Filament\Resources\Broadcasts\BroadcastResource;
+use App\Filament\Resources\Users\UserResource;
 use App\Models\Broadcast;
-use App\Models\User;
 use App\Services\DashboardMetrics;
-use App\Services\StudioMetrics;
+use App\Services\WorkspaceMetrics;
+use App\Services\WorkspaceTasks;
 use Filament\Pages\Page;
 use Filament\Panel;
-use Illuminate\Support\Facades\DB;
 
 class Home extends Page
 {
+    use HasPeriod;
+
     protected string $view = 'filament.pages.home';
+
     protected static ?string $slug = 'home';
-    protected static ?string $navigationLabel = 'Home';
-    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-squares-2x2';
-    protected static ?int $navigationSort = -10;
-
-    public int $period = 30;
-
-    public function setPeriod(int $days): void
-    {
-        abort_unless(in_array($days, [7, 30, 90], true), 422);
-        $this->period = $days;
-    }
 
     public static function getRoutePath(Panel $panel): string
     {
@@ -36,33 +29,44 @@ class Home extends Page
 
     public function getTitle(): string
     {
-        return 'Dashboard';
+        return 'Home';
+    }
+
+    public function getHeading(): string
+    {
+        $now = now()->timezone(config('app.display_timezone'));
+        $greeting = match (true) {
+            $now->hour < 12 => 'Good morning',
+            $now->hour < 18 => 'Good afternoon',
+            default => 'Good evening',
+        };
+
+        return $greeting.', '.str(auth()->user()->name)->before(' ');
+    }
+
+    public function getSubheading(): string
+    {
+        return now()->timezone(config('app.display_timezone'))->format('l, j F');
     }
 
     protected function getViewData(): array
     {
-        $studio = app(StudioMetrics::class);
         $growth = app(DashboardMetrics::class);
-        $kpis = $growth->kpis();
-        $joins = $growth->dailyJoins($this->period);
-        $deliveries = $studio->deliveryTrend($this->period);
-        $dailySends = array_column($deliveries, 'count');
-        $dailyJoins = array_values($joins);
-        $scale = max(1, ...$dailySends, ...$dailyJoins);
+        $metrics = app(WorkspaceMetrics::class);
 
         return [
-            'kpis' => $kpis,
-            'joins' => $joins,
-            'deliveries' => $deliveries,
-            'sendingLine' => $studio->chartPoints($dailySends, 170, 720, $scale),
-            'joiningLine' => $studio->chartPoints($dailyJoins, 170, 720, $scale),
-            'studioStats' => $studio->inbox(),
-            'sparkline' => $studio->sparkline(array_column($studio->deliveryTrend(), 'count')),
+            'tasks' => app(WorkspaceTasks::class)->for(auth()->user()),
+            'kpis' => $growth->kpis(),
+            'replyRate' => $metrics->replyRate(),
+            'joins' => $growth->dailyJoins($this->period),
+            'deliveries' => $metrics->dailyDeliveries($this->period),
             'campaigns' => Broadcast::query()->latest()->limit(5)->get(),
-            'scheduled' => Broadcast::query()->where('status', 'scheduled')->orderBy('scheduled_at')->limit(4)->get(),
-            'conversations' => User::query()->whereIn('support_status', ['open', 'pending'])->orderByDesc('last_active_at')->limit(4)->get(),
-            'activeJourneys' => Automation::query()->where('is_active', true)->count(),
-            'pendingUpdates' => DB::table('telegram_updates')->where('status', '!=', 'processed')->count(),
+            'tz' => config('app.display_timezone'),
+            'urls' => [
+                'people' => UserResource::getUrl(),
+                'inbox' => Inbox::getUrl(),
+                'campaigns' => BroadcastResource::getUrl(),
+            ],
         ];
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Services\Rewards\RewardService;
 use App\Services\SettingsService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -12,16 +13,18 @@ use Illuminate\Support\Facades\Schema;
 class RewardsDiagnose extends Command
 {
     protected $signature = 'rewards:diagnose';
+
     protected $description = 'Check rewards database, channel gating and promo inventory (never prints secrets)';
 
     public function handle(SettingsService $settings): int
     {
-        $tables = ['referral_wallets','referral_rewards','promo_codes','reward_withdrawals','reward_ledger'];
+        $tables = ['referral_wallets', 'referral_rewards', 'promo_codes', 'reward_withdrawals', 'reward_ledger'];
         foreach ($tables as $table) {
             $exists = Schema::hasTable($table);
             $this->line(($exists ? '[OK] ' : '[MISSING] ').$table);
             if (! $exists) {
                 $this->error('Run php artisan migrate --force before enabling referrals.');
+
                 return self::FAILURE;
             }
         }
@@ -35,7 +38,7 @@ class RewardsDiagnose extends Command
         $this->line('Promo redemptions: '.((bool) $settings->get('rewards.withdrawals_enabled', true) ? 'enabled' : 'disabled'));
         $this->line('Referral eligibility cutoff set: '.(filled($settings->get('rewards.eligible_since')) ? 'yes' : 'no'));
 
-        foreach ([50, 100, 500] as $amount) {
+        foreach (RewardService::DENOMINATIONS as $amount) {
             $this->line("Available {$amount} ETB codes: ".
                 DB::table('promo_codes')->where('denomination_cents', $amount * 100)->where('status', 'available')->count());
         }
@@ -45,8 +48,10 @@ class RewardsDiagnose extends Command
         }
         if (! filled($settings->get('rewards.eligible_since'))) {
             $this->error('Referral eligibility cutoff missing. Run migrations.');
+
             return self::FAILURE;
         }
+
         return self::SUCCESS;
     }
 }

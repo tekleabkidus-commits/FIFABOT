@@ -121,7 +121,7 @@ it('builds the inline keyboard with rows, url and tracked callback buttons', fun
 
     $keyboard = $render($broadcast, User::factory()->create())->replyMarkup['inline_keyboard'];
 
-    expect($keyboard[0][0])->toMatchArray(['text' => 'Open site', 'url' => 'https://example.test'])
+    expect($keyboard[0][0])->toMatchArray(['text' => 'Open site', 'url' => $url->url])
         ->and($keyboard[1][0])->toMatchArray([
             'text' => 'Claim bonus',
             'callback_data' => "bc:{$broadcast->id}:{$callback->id}",

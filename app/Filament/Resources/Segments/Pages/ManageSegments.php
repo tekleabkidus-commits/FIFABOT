@@ -10,8 +10,18 @@ class ManageSegments extends ManageRecords
 {
     protected static string $resource = SegmentResource::class;
 
+    public function getTitle(): string
+    {
+        return 'Audiences';
+    }
+
+    public function getSubheading(): string
+    {
+        return 'Groups of people you send to often.';
+    }
+
     protected function getHeaderActions(): array
     {
-        return [CreateAction::make()->label('Save an audience')];
+        return [CreateAction::make()->label('New audience')->modalHeading('New audience')->createAnother(false)];
     }
 }

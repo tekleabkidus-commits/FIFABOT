@@ -7,23 +7,14 @@ use App\Filament\Resources\Polls\Pages\ViewPoll;
 use App\Filament\Resources\Polls\Schemas\PollInfolist;
 use App\Filament\Resources\Polls\Tables\PollsTable;
 use App\Models\Poll;
-use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
-use UnitEnum;
 
 /** Poll results (read-only) — polls are authored in the broadcast wizard. */
 class PollResource extends Resource
 {
     protected static ?string $model = Poll::class;
-
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedChartBar;
-
-    protected static string|UnitEnum|null $navigationGroup = 'Campaigns';
-
-    protected static ?int $navigationSort = 3;
 
     public static function canCreate(): bool
     {

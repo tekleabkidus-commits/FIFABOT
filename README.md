@@ -4,13 +4,15 @@ A standalone Laravel 12 application containing the official **FIFA Bot** Telegra
 (webhook mode, English-only), a **Filament v4 admin panel** for the marketing team,
 and a **durable queue-based sending engine**. Capacity must be measured against your deployment.
 
-Current release: [Workspace upgrade](docs/WORKSPACE-UPGRADE.md) · [Installation and upgrade guide](docs/UPGRADE-GUIDE.md) · [Verification and previews](docs/VERIFICATION.md).
+Current release: [The new panel](docs/PANEL.md) · [Workspace upgrade](docs/WORKSPACE-UPGRADE.md) · [Installation and upgrade guide](docs/UPGRADE-GUIDE.md) · [Verification and previews](docs/VERIFICATION.md).
 The original spec, hardening notes, and build log are historical references; the durable delivery design in this release supersedes their Redis-only snapshot and failures-only storage descriptions.
 
 ## Stack
 
 Laravel 12 · PHP 8.4.1+ · PostgreSQL · Redis/Valkey · Filament v4 · Pest.
 This source has been verified locally; live deployment and Telegram integration are separate steps.
+
+![Home](docs/preview/home.jpg)
 
 ## Laravel Cloud
 
@@ -65,7 +67,7 @@ accepts a message but before the database commits can still cause an ambiguous d
 | Worker | Queues |
 |---|---|
 | interactive (≥1) | `telegram-interactive` — /start replies, menus, callbacks, 1:1 |
-| broadcast (1) | `telegram-broadcast` — snapshot prepare + chunk chain |
+| broadcast (4) | `telegram-broadcast` — snapshot prepare + chunk lanes (`TELEGRAM_BROADCAST_LANES`, one worker each) |
 | automation (≥1) | `automation` — drip/re-engagement step sends |
 | default (1) | `default` |
 
@@ -79,14 +81,19 @@ Cron: `* * * * * php artisan schedule:run` — drives `broadcasts:process-due` a
 polls, tracking links (no admin management, no infrastructure settings) · **Viewer** —
 read-only. Enforced server-side with policies; every admin mutation is audited.
 
+## Signing in
+
+Email and password only, and the browser stays signed in until the admin signs out.
+Set `ADMIN_MFA=true` to require an authenticator app as well.
+
 ## English-only bot and universal auto reply
 
 FIFABot now sends all runtime content in English regardless of a Telegram user's
 language. The admin forms no longer ask for Amharic translations. Historical
 Amharic translations are not deleted during upgrade.
 
-To configure one reply for arbitrary inbound messages, open **Admin → Bot Content
-→ Auto Replies → Create**. Select **Any message**, enter your English reply,
+To configure one reply for arbitrary inbound messages, open **Bot → Auto
+replies → New auto reply**. Select **Any message**, enter your English reply,
 and enable the rule. The rule is the fallback after Exact and Contains keyword
 rules; `/start` remains the welcome flow and preference commands keep their
 own acknowledgements. The catch-all supports incoming text and media messages

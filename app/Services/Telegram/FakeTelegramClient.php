@@ -184,12 +184,14 @@ final class FakeTelegramClient implements TelegramClient
     public function setMyCommands(array $commands): TelegramResponse
     {
         $this->calls[] = ['method' => 'setMyCommands', 'chat_id' => null, 'params' => ['commands' => $commands]];
+
         return TelegramResponse::success();
     }
 
     public function setChatMenuButton(array $menuButton): TelegramResponse
     {
         $this->calls[] = ['method' => 'setChatMenuButton', 'chat_id' => null, 'params' => ['menu_button' => $menuButton]];
+
         return TelegramResponse::success();
     }
 

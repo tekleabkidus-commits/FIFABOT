@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Filament\Pages\Calendar;
+use App\Filament\Pages\Settings;
 use App\Models\Admin;
 use App\Models\Broadcast;
 use App\Models\User;
@@ -12,15 +13,15 @@ beforeEach(function () {
     $this->owner = Admin::factory()->owner()->create();
 });
 
-it('loads the redesigned dashboard with live audience metrics', function () {
+it('loads Home with live numbers and what needs a person', function () {
     User::factory()->create(['first_name' => 'Support Example', 'support_status' => 'open']);
 
     $this->actingAs($this->owner)
         ->get('/admin')
         ->assertOk()
-        ->assertSee('Audience growth')
-        ->assertSee('Active conversations')
-        ->assertSee('Support Example');
+        ->assertSee('1 person is waiting for a reply');
+
+    $this->get('/admin/inbox')->assertOk()->assertSee('Support Example');
 });
 
 it('shows a genuine scheduled campaign on the monthly calendar', function () {
@@ -31,48 +32,42 @@ it('shows a genuine scheduled campaign on the monthly calendar', function () {
         'scheduled_at' => $date,
     ]);
 
-    $this->actingAs($this->owner)
-        ->get('/admin/calendar')
-        ->assertOk()
-        ->assertSee('Your content calendar')
-        ->assertSee('Calendar verification');
-
     Livewire::actingAs($this->owner)
         ->test(Calendar::class)
+        ->set('monthOffset', $date->month === now(config('app.display_timezone'))->month ? 0 : 1)
+        ->assertSee('Calendar verification')
+        ->set('monthOffset', 0)
         ->call('nextMonth')
         ->assertSet('monthOffset', 1)
         ->call('currentMonth')
         ->assertSet('monthOffset', 0);
 });
 
-it('renders redesigned reporting and delivery pages without inventing totals', function () {
+it('renders reports and delivery without inventing totals', function () {
     $this->actingAs($this->owner)
         ->get('/admin/reports')
         ->assertOk()
-        ->assertSee('Understand your impact');
+        ->assertSee('What your campaigns achieved');
 
-    $this->actingAs($this->owner)
-        ->get('/admin/delivery-center')
+    $this->get('/admin/delivery-center')
         ->assertOk()
-        ->assertSee('Every message accounted for');
+        ->assertSee('Messages on their way');
 });
 
-it('renders new settings layout and honors viewer read-only permissions', function () {
-    $viewer = Admin::factory()->viewer()->create();
-
-    $this->actingAs($viewer)
-        ->get('/admin/settings')
+it('lets viewers read settings but not save them', function () {
+    Livewire::actingAs(Admin::factory()->viewer()->create())
+        ->test(Settings::class)
         ->assertOk()
-        ->assertSee('Read-only access')
-        ->assertDontSee('Save settings');
+        ->assertDontSee('kb-savebar');
+
+    Livewire::actingAs($this->owner)->test(Settings::class)->assertOk()->assertSee('kb-savebar');
 });
 
-it('ships the global responsive design tokens used throughout the panel', function () {
-    $css = file_get_contents(public_path('css/fifabot-2026.css'));
-
-    expect($css)->toContain('--ks-primary:')
-        ->toContain('@media(max-width:760px)')
+it('ships one stylesheet with light, dark and phone layouts', function () {
+    expect(file_get_contents(public_path('css/fifabot.css')))
+        ->toContain('--kb-brand:')
+        ->toContain('.dark {')
+        ->toContain('.kb-phone-bar')
         ->toContain('.fi-ta')
-        ->toContain('.fi-input-wrp')
-        ->toContain('.fi-sc-wizard-header');
+        ->toContain('.fi-input-wrp');
 });

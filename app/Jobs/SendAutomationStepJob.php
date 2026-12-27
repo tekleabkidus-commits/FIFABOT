@@ -13,6 +13,7 @@ use App\Services\Bot\BotMessageSender;
 use App\Services\Bot\EmbeddedButtonsRenderer;
 use App\Services\Bot\TokenRenderer;
 use App\Services\ContactPolicy;
+use App\Services\MediaUnavailable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
@@ -120,7 +121,7 @@ class SendAutomationStepJob implements ShouldQueue
 
             return;
         }
-        $decision = app(ContactPolicy::class)->reserve($user, 'automation:'.$delivery->id, $conditions['topic'] ?? 'general');
+        $decision = app(ContactPolicy::class)->reserve($user, 'automation:'.$delivery->id, $conditions['topic'] ?? 'general', $delivery->created_at);
         if ($decision === 'skip') {
             DB::transaction(function () use ($delivery, $advancer) {
                 $this->failDelivery($delivery, 'user messaging preference');
@@ -149,7 +150,18 @@ class SendAutomationStepJob implements ShouldQueue
 
         $text = $translation !== null ? $tokens->renderForUser($translation->text, $user) : null;
 
-        $response = $sender->sendToUser($user, $text, $step->mediaFile, $buttons->render($step->buttons, $lang));
+        try {
+            $response = $sender->sendToUser($user, $text, $step->mediaFile, $buttons->render($step->buttons, $lang));
+        } catch (MediaUnavailable $e) {
+            // No Telegram request was made. Record a real failed delivery
+            // instead of leaving it stuck in sending and endlessly recovering.
+            DB::transaction(function () use ($delivery, $advancer, $step) {
+                $this->failDelivery($delivery, 'Automation image unavailable to worker; check shared storage or re-upload the image');
+                $advancer->advancePast($delivery->state, $step->step_no);
+            });
+
+            return;
+        }
 
         if ($response->successful()) {
             DB::transaction(function () use ($delivery, $step, $advancer) {

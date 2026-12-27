@@ -27,12 +27,12 @@ class AdminForm
                     ->required(fn (string $operation): bool => $operation === 'create')
                     ->dehydrated(fn (?string $state): bool => filled($state))
                     ->minLength(10)
-                    ->helperText('Minimum 10 characters. Leave blank on edit to keep the current password.'),
+                    ->helperText('At least 10 characters. Leave empty to keep the current one.'),
                 Select::make('role')
                     ->options([
-                        AdminRole::Owner->value => 'Owner — full access',
-                        AdminRole::Marketer->value => 'Marketer — content, broadcasts, audience',
-                        AdminRole::Viewer->value => 'Viewer — read-only',
+                        AdminRole::Owner->value => 'Owner: everything',
+                        AdminRole::Marketer->value => 'Marketer: campaigns, bot content and chats',
+                        AdminRole::Viewer->value => 'Viewer: can look, not change',
                     ])
                     ->required()
                     ->native(false),

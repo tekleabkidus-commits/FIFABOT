@@ -1,93 +1,54 @@
 <x-filament-panels::page>
-<div class="studio-reports">
-    <header class="studio-section-heading">
-        <div><h2>Reports / Analytics</h2><p>Understand your impact. Turn real campaign and audience activity into better decisions.</p></div>
-        <div class="studio-period-selector" role="group" aria-label="Report period">
-            @foreach([7,30,90] as $days)
-                <button type="button" wire:click="setPeriod({{ $days }})" wire:loading.attr="disabled" class="{{ $period === $days ? 'is-active' : '' }}">{{ $days }}D</button>
-            @endforeach
-        </div>
-    </header>
-    <nav class="studio-report-tabs" aria-label="Report sections">
-        <a class="is-active" href="#studio-report-overview">Overview</a>
-        <a href="#studio-report-engagement">Engagement</a>
-        <a href="#studio-report-campaigns">Campaigns</a>
-        <a href="#studio-report-experiments">Experiments</a>
-    </nav>
-    <section class="studio-kpis studio-report-stats" id="studio-report-overview" aria-label="Reporting overview">
-        @foreach([
-            ['Total Users', $totalUsers, 'All recorded Telegram members', '♧'],
-            ['Active Users', $activeUsers, 'Active in selected period', '◉'],
-            ['Messages Sent', $sentTotal, 'Across campaigns created in period', '➤'],
-            ['Campaign CTR', $ctr === null ? '—' : $ctr.'%', 'Summed unique clickers divided by sent messages', '▥']
-        ] as [$label,$value,$hint,$icon])
-            <article class="studio-kpi"><span class="studio-kpi-icon" aria-hidden="true">{{ $icon }}</span><div class="studio-kpi-copy"><span class="studio-kpi-label">{{ $label }}</span><strong class="studio-kpi-value" title="{{ $hint }}">{{ is_numeric($value) ? number_format($value) : $value }}</strong></div></article>
-        @endforeach
-    </section>
-    <div class="studio-report-visuals" id="studio-report-engagement">
-        <section class="studio-dashboard-card">
-            <header><div><h3>User Growth</h3><p>New members and campaign deliveries · {{ $period }} days</p></div><div class="studio-chart-legend"><span class="studio-legend-blue"></span>New users<span class="studio-legend-green"></span>Sent</div></header>
-            <div class="studio-chart-container" role="img" aria-label="Real audience growth and message delivery chart">
-                <div class="studio-chart-vertical-labels"><span>{{ number_format($chartMax) }}</span><span>0</span></div>
-                <svg viewBox="0 0 720 185" preserveAspectRatio="none" aria-hidden="true">
-                    <line x1="0" x2="720" y1="18" y2="18" stroke="#e7eff0" stroke-dasharray="3 5"/>
-                    <line x1="0" x2="720" y1="91" y2="91" stroke="#e7eff0" stroke-dasharray="3 5"/>
-                    <line x1="0" x2="720" y1="170" y2="170" stroke="#e7eff0"/>
-                    <polyline points="{{ $joiningLine }}" fill="none" stroke="#3988e5" stroke-width="2.5" stroke-linejoin="round"/>
-                    <polyline points="{{ $sendingLine }}" fill="none" stroke="#7c3aed" stroke-width="2.5" stroke-linejoin="round"/>
-                </svg>
-                <div class="studio-chart-axis"><span>{{ \Carbon\Carbon::parse(array_key_first($joins))->format('M d') }}</span><span>{{ now()->timezone(config('app.display_timezone'))->format('M d') }}</span></div>
-            </div>
-        </section>
-        <section class="studio-dashboard-card">
-            <header><div><h3>Campaign Performance</h3><p>Sent message volume by campaign</p></div></header>
-            <div class="studio-report-bars">
-                @php $highest = max(1, (int)$campaigns->max('sent')); @endphp
-                @forelse($campaigns->take(5) as $campaign)
-                    <div class="studio-report-bar-row">
-                        <span title="{{ $campaign->name ?: 'Campaign #'.$campaign->id }}">{{ \Illuminate\Support\Str::limit($campaign->name ?: 'Campaign #'.$campaign->id, 19) }}</span>
-                        <div><span style="width:{{ round(100 * $campaign->sent/$highest) }}%"></span></div>
-                        <strong>{{ number_format($campaign->sent) }}</strong>
-                    </div>
-                @empty
-                    <div class="studio-dashboard-empty"><strong>No campaigns in this period</strong><p>Send a campaign to see its delivery volume.</p></div>
-                @endforelse
-            </div>
-        </section>
+    <div class="kb-stats">
+        <x-kb.stat label="Messages delivered" :value="number_format($sentTotal)" hint="by campaigns from this period" />
+        <x-kb.stat label="Tapped a button" :value="$ctr === null ? '—' : $ctr.'%'" :hint="number_format($clickTotal).' people'" />
+        <x-kb.stat label="Active people" :value="number_format($activeUsers)" :hint="'of '.number_format($totalUsers)" />
+        <x-kb.stat label="New people" :value="number_format(array_sum($joins))" />
     </div>
-    <section class="studio-dashboard-card" id="studio-report-campaigns">
-        <header><div><h3>Top Campaigns</h3><p>Reach, engagement and conversions from your recorded delivery results</p></div></header>
-        <div class="studio-report-table-wrap"><table class="studio-report-table">
-            <thead><tr><th>Campaign</th><th>Status</th><th>Sent</th><th>Unique clickers</th><th>Total taps</th><th>Conversions</th></tr></thead>
+    @include('filament.partials.period-switch')
+    <div class="kb-cols">
+        <x-kb.daily :series="$joins" title="New people" unit="people" color="blue" />
+        <x-kb.daily :series="$deliveries" title="Messages delivered" unit="messages" />
+    </div>
+    <x-kb.card title="Campaign results" flush>
+        <div class="kb-scroll"><table class="kb-table">
+            <thead><tr><th>Campaign</th><th>Status</th><th class="num">Delivered</th><th class="num">Tapped</th><th class="num">Tap rate</th><th class="num">Converted</th></tr></thead>
             <tbody>
-                @forelse($campaigns as $campaign)
+                @forelse ($campaigns as $campaign)
+                    @php $tapped = (int) ($clicks[$campaign->id]->people ?? 0); @endphp
                     <tr>
-                        <td>{{ $campaign->name ?: 'Campaign #'.$campaign->id }}</td>
-                        <td><span class="studio-tag {{ $campaign->status->value === 'completed' ? 'green' : 'neutral' }}">{{ ucfirst($campaign->status->value) }}</span></td>
-                        <td>{{ number_format($campaign->sent) }}</td>
-                        <td>{{ number_format($clicks[$campaign->id]->people ?? 0) }}</td>
-                        <td>{{ number_format($clicks[$campaign->id]->taps ?? 0) }}</td>
-                        <td>{{ number_format($conversions[$campaign->id]->total ?? 0) }}</td>
+                        <td><strong>{{ $campaign->displayName() }}</strong></td>
+                        <td><x-kb.badge :tone="$campaign->status->tone()">{{ $campaign->status->label() }}</x-kb.badge></td>
+                        <td class="num">{{ number_format($campaign->sent) }}</td>
+                        <td class="num">{{ number_format($tapped) }}</td>
+                        <td class="num">{{ $campaign->sent ? round($tapped / $campaign->sent * 100, 1).'%' : '—' }}</td>
+                        <td class="num">{{ number_format($conversions[$campaign->id]->people ?? 0) }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="6">No campaign results recorded in this period.</td></tr>
+                    <tr><td colspan="6"><x-kb.empty icon="chart-bar" title="No campaigns in this period">Try a longer one.</x-kb.empty></td></tr>
                 @endforelse
             </tbody>
         </table></div>
-    </section>
-    <section class="studio-dashboard-card" id="studio-report-experiments">
-        <header><div><h3>Experiment results</h3><p>A/B variants and holdouts are counted only when real experiment assignments exist.</p></div></header>
-        <div class="studio-report-table-wrap"><table class="studio-report-table">
-            <thead><tr><th>Campaign</th><th>Group</th><th>Audience</th><th>Sent</th><th>Clickers</th><th>Converted</th><th>Conversion rate</th></tr></thead>
-            <tbody>
-                @forelse($experiments as $experiment)
-                    <tr><td>#{{ $experiment->broadcast_id }}</td><td>{{ strtoupper($experiment->cohort) }}</td><td>{{ $experiment->audience }}</td><td>{{ $experiment->sent }}</td><td>{{ $experiment->clickers }}</td><td>{{ $experiment->converted }}</td><td>{{ $experiment->audience ? number_format(100 * $experiment->converted/$experiment->audience,1) : '0.0' }}%</td></tr>
-                @empty
-                    <tr><td colspan="7">No experiment data yet. Add an alternative message or holdout when composing a campaign.</td></tr>
-                @endforelse
-            </tbody>
-        </table></div>
-        <p class="studio-report-note">Unique clickers are summed per campaign; the same person can appear in multiple campaigns. Conversions require verified integration events.</p>
-    </section>
-</div>
+    </x-kb.card>
+    @if ($sources !== [])
+        <x-kb.card title="Where people come from" sub="All time, from tracking links">
+            <div class="kb-meters">
+                @foreach ($sources as $source => $count)
+                    <div><span>{{ $source }}</span><i><b style="width: {{ max(1, round($count / max($sources) * 100)) }}%"></b></i><strong>{{ number_format($count) }}</strong></div>
+                @endforeach
+            </div>
+        </x-kb.card>
+    @endif
+    @if ($experiments->isNotEmpty())
+        <x-kb.card title="A/B tests" sub="Holdout is the group that got no message" flush>
+            <div class="kb-scroll"><table class="kb-table">
+                <thead><tr><th>Campaign</th><th>Group</th><th class="num">People</th><th class="num">Tapped</th><th class="num">Converted</th><th class="num">Rate</th></tr></thead>
+                <tbody>
+                    @foreach ($experiments as $experiment)
+                        <tr><td>{{ $campaigns->firstWhere('id', $experiment->broadcast_id)?->displayName() }}</td><td>{{ $experiment->cohort === 'holdout' ? 'Holdout' : 'Message '.strtoupper($experiment->cohort) }}</td><td class="num">{{ number_format($experiment->audience) }}</td><td class="num">{{ number_format($experiment->clickers) }}</td><td class="num">{{ number_format($experiment->converted) }}</td><td class="num">{{ $experiment->audience ? number_format(100 * $experiment->converted / $experiment->audience, 1) : '0.0' }}%</td></tr>
+                    @endforeach
+                </tbody>
+            </table></div>
+        </x-kb.card>
+    @endif
 </x-filament-panels::page>

@@ -32,6 +32,10 @@ return [
     // one atomic counter UPDATE per chunk).
     'broadcast_chunk_size' => (int) env('TELEGRAM_BROADCAST_CHUNK_SIZE', 25),
 
+    // Chunk chains one campaign may run side by side. Each needs its own queue
+    // worker to add speed; all of them share the global send rate above.
+    'broadcast_lanes' => max(1, (int) env('TELEGRAM_BROADCAST_LANES', 4)),
+
     // Retry policy for retryable send failures (429 / transient network).
     'send_max_attempts' => (int) env('TELEGRAM_SEND_MAX_ATTEMPTS', 3),
     'send_backoff_seconds' => [5, 30, 120],

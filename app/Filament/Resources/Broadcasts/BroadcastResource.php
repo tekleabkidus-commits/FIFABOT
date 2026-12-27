@@ -9,26 +9,15 @@ use App\Filament\Resources\Broadcasts\Pages\ListBroadcasts;
 use App\Filament\Resources\Broadcasts\Schemas\BroadcastForm;
 use App\Filament\Resources\Broadcasts\Tables\BroadcastsTable;
 use App\Models\Broadcast;
-use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use UnitEnum;
 
 class BroadcastResource extends Resource
 {
     protected static ?string $model = Broadcast::class;
-
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedMegaphone;
-
-    protected static string|UnitEnum|null $navigationGroup = 'Campaigns';
-
-    protected static ?int $navigationSort = 1;
-
-    protected static ?string $navigationLabel = 'Campaigns';
 
     protected static ?string $modelLabel = 'campaign';
 

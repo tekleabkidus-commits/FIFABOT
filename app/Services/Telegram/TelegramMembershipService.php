@@ -27,14 +27,16 @@ final class TelegramMembershipService
     {
         $channelId = $this->settings->get('channel.id');
 
-        // Mandatory onboarding: missing configuration must not silently grant access.
-        // Owner may temporarily disable the gate in Rewards Settings.
+        // The Owner may switch the gate off in Reward settings.
         if (! (bool) $this->settings->get('rewards.require_channel', true)) {
             return true;
         }
         if ($channelId === null || $channelId === '') {
-            // Local/test setups may work without a channel; production never does.
-            return app()->environment(['local', 'testing']);
+            // No channel to join means there is nothing to gate: blocking here
+            // would lock every member out behind a prompt with no link. Rewards
+            // stay closed, because they need a verified in_channel check, and
+            // Home reminds the Owner to add the channel.
+            return true;
         }
 
         $ttlMinutes = (int) config('telegram.membership_ttl_minutes');

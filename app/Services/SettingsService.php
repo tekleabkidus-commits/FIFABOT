@@ -31,6 +31,28 @@ final class SettingsService
         $this->flush();
     }
 
+    /**
+     * Save only what really changed, and report it for the audit log.
+     *
+     * @param  array<string, mixed>  $values
+     * @return array<string, array{from: mixed, to: mixed}>
+     */
+    public function update(array $values): array
+    {
+        $changes = [];
+
+        foreach ($values as $key => $value) {
+            $previous = $this->get($key);
+
+            if ($previous !== $value) {
+                $this->set($key, $value);
+                $changes[$key] = ['from' => $previous, 'to' => $value];
+            }
+        }
+
+        return $changes;
+    }
+
     public function flush(): void
     {
         Cache::forget(self::CACHE_KEY);

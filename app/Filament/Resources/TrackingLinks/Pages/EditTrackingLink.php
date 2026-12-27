@@ -2,12 +2,15 @@
 
 namespace App\Filament\Resources\TrackingLinks\Pages;
 
+use App\Filament\Concerns\PlainFormPage;
 use App\Filament\Resources\TrackingLinks\TrackingLinkResource;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
 
 class EditTrackingLink extends EditRecord
 {
+    use PlainFormPage;
+
     protected static string $resource = TrackingLinkResource::class;
 
     protected function getHeaderActions(): array

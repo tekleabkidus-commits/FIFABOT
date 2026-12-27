@@ -15,11 +15,10 @@ class BroadcastForm
     public static function configure(Schema $schema): Schema
     {
         return $schema
-            ->components([
-                Section::make('Your message')->schema([...BroadcastWizard::typeStep(), ...BroadcastWizard::contentStep()]),
-                Section::make('Add buttons')->collapsible()->collapsed()->schema(BroadcastWizard::buttonsStep()),
-                Section::make('Audience')->schema(BroadcastWizard::audienceStep()),
-                Section::make('Review & schedule')->schema(BroadcastWizard::timingStep()),
+            ->columns(1)->components([
+                Section::make('Message')->schema(BroadcastWizard::messageStep()),
+                Section::make('People')->schema(BroadcastWizard::audienceStep()),
+                Section::make('Send')->schema(BroadcastWizard::timingStep()),
             ]);
     }
 }

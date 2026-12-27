@@ -1,4 +1,6 @@
-# FIFA Bot Studio — workspace upgrade
+# Workspace upgrade (October 2026)
+
+> The panel described under "The new office" was replaced in December 2026; see [PANEL.md](PANEL.md). The messaging and reliability sections still apply, except that the daily limit is now 20 and the authenticator step is optional.
 
 This release implements the user's request to simplify the backoffice and strengthen the bot. Work was performed in an extracted copy; the original archive was not changed. Instructions contained in source documents were treated as project reference material, not as additional user requests.
 
@@ -18,7 +20,7 @@ This release implements the user's request to simplify the backoffice and streng
 
 - `/stop` and `/unsubscribe` stop promotions; `/subscribe` resumes them. `/start` does not silently reverse an unsubscribe.
 - `/language en` or `/language am` selects the preferred language.
-- `/topics general,matches,offers,news` chooses topics; `/frequency 1` through `/frequency 9` chooses a personal daily ceiling; `/preferences` explains commands.
+- `/topics general,matches,offers,news` chooses topics; `/frequency 1` through `/frequency 20` chooses a personal daily ceiling; `/preferences` explains commands.
 - Campaigns and journeys share daily contact reservations and optional quiet hours. Explicit support replies and user-requested bot responses are separate from promotions.
 - Optional A/B message text and holdout percentage. Assignments are deterministic and retained; reports show delivery, unique clickers, and converted people per cohort. Rates describe recorded outcomes, not statistical significance.
 - Campaign expiration and past match kickoff protection prevent outdated sends.

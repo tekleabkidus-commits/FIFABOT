@@ -6,6 +6,7 @@ namespace App\Services\Broadcasts;
 
 use App\Models\Broadcast;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -86,9 +87,26 @@ final class AudienceSnapshot
         $this->defer($id, $entry, ($backoff[min($entry['attempt'] - 1, count($backoff) - 1)] ?? 120) + random_int(0, 3), true);
     }
 
-    public function isDone(int $id, int $user): bool
+    /** Does this worker still own the recipient it claimed? */
+    public function holds(int $id, array $entry): bool
     {
-        return $this->rows($id)->where('user_id', $user)->whereIn('status', ['sent', 'blocked', 'failed', 'skipped', 'holdout'])->exists();
+        return $this->rows($id)->where('id', $entry['id'])->where('status', 'processing')->where('claim_token', $entry['token'])->exists();
+    }
+
+    /** Earliest moment a waiting recipient becomes due, or null when none waits. */
+    public function nextDueAt(int $id): ?CarbonImmutable
+    {
+        $next = $this->rows($id)->where('status', 'ready')->min('available_at');
+
+        return $next === null ? null : CarbonImmutable::parse($next);
+    }
+
+    /** Recipients claimed by a worker that never reported back. */
+    public function hasExpiredClaims(int $id): bool
+    {
+        return $this->rows($id)->where('status', 'processing')
+            ->where('claimed_at', '<=', now()->subSeconds((int) config('telegram.broadcast_claim_timeout_seconds')))
+            ->exists();
     }
 
     public function markDone(int $id, int $user): bool

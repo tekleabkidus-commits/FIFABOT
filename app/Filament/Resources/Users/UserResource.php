@@ -4,41 +4,26 @@ namespace App\Filament\Resources\Users;
 
 use App\Filament\Resources\Users\Pages\ListUsers;
 use App\Filament\Resources\Users\Pages\ViewUser;
-use App\Filament\Resources\Users\Schemas\UserInfolist;
 use App\Filament\Resources\Users\Tables\UsersTable;
 use App\Models\User;
-use BackedEnum;
 use Filament\Resources\Resource;
-use Filament\Schemas\Schema;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
-use UnitEnum;
 
-/**
- * Bot audience (spec §5.7): browsable list + basic profile. Records are
- * created by the bot only — no admin create/edit. Full profile + 1:1
- * messaging arrive in Batch 4.
- */
+/** Everyone who talks to the bot (spec §5.7). The bot creates them, never an admin. */
 class UserResource extends Resource
 {
     protected static ?string $model = User::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUsers;
+    // Also switches the global search box on; WorkspaceSearch does the searching.
+    protected static ?string $recordTitleAttribute = 'first_name';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Audience';
+    protected static ?string $modelLabel = 'person';
 
-    protected static ?int $navigationSort = 1;
-
-    protected static ?string $navigationLabel = 'People';
+    protected static ?string $pluralModelLabel = 'people';
 
     public static function canCreate(): bool
     {
         return false;
-    }
-
-    public static function infolist(Schema $schema): Schema
-    {
-        return UserInfolist::configure($schema);
     }
 
     public static function table(Table $table): Table

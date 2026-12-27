@@ -1,1 +1,1 @@
-<div class="kb-logo"><span>F</span><div>FIFA Bot<small>Audience studio</small></div></div>
+<span class="kb-brand"><i>F</i>FIFA Bot</span>

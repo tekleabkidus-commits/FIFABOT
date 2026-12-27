@@ -14,19 +14,19 @@ class AdminsTable
     {
         return $table
             ->columns([
-                TextColumn::make('name')->searchable()->sortable(),
+                TextColumn::make('name')->weight('bold')->searchable()->sortable(),
                 TextColumn::make('email')->searchable(),
                 TextColumn::make('role')
                     ->badge()
                     ->formatStateUsing(fn (AdminRole $state): string => $state->label())
                     ->color(fn (AdminRole $state): string => match ($state) {
-                        AdminRole::Owner => 'danger',
-                        AdminRole::Marketer => 'warning',
+                        AdminRole::Owner => 'success',
+                        AdminRole::Marketer => 'info',
                         AdminRole::Viewer => 'gray',
                     }),
                 TextColumn::make('created_at')
-                    ->dateTime(timezone: config('app.display_timezone'))
-                    ->label('Created')
+                    ->dateTime('j M Y', timezone: config('app.display_timezone'))
+                    ->label('Added')
                     ->sortable(),
             ])
             ->recordActions([

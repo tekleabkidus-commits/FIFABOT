@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Bot;
 
+use App\Enums\MessageDirection;
 use App\Models\TrackingLink;
 use App\Models\User;
 use App\Telegram\StartPayload;
@@ -75,7 +76,7 @@ final class UserService
             });
         }
 
-        if ($wasCreated && $payload->type === StartPayloadType::Referral && $user->referred_by_user_id === null) {
+        if ($payload->type === StartPayloadType::Referral && $user->referred_by_user_id === null && ($wasCreated || $this->isFirstStart($user))) {
             $referrer = User::query()->find($payload->referrerUserId);
 
             if ($referrer !== null && $referrer->id !== $user->id) {
@@ -83,6 +84,17 @@ final class UserService
                 $user->refresh();
             }
         }
+    }
+
+    /**
+     * Someone may write to the bot before pressing the invite link's Start
+     * button. Their first /start on the day they joined still counts as new.
+     */
+    private function isFirstStart(User $user): bool
+    {
+        return $user->joined_at !== null
+            && $user->joined_at->gt(now()->subDay())
+            && ! $user->telegramMessages()->where('direction', MessageDirection::Inbound)->where('text', 'like', '/start%')->exists();
     }
 
     /**

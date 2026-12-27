@@ -7,13 +7,12 @@ use App\Filament\Resources\Users\UserResource;
 use App\Models\Admin;
 use App\Models\User;
 use App\Services\AuditLogger;
-use App\Services\DirectMessages;
+use App\Services\ContactPolicy;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
-use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
 
 class ViewUser extends ViewRecord
@@ -27,6 +26,16 @@ class ViewUser extends ViewRecord
         return $this->record;
     }
 
+    public function getTitle(): string
+    {
+        return $this->record->first_name ?: 'Unnamed member';
+    }
+
+    public function getBreadcrumbs(): array
+    {
+        return [];
+    }
+
     protected function getViewData(): array
     {
         $user = $this->record;
@@ -34,7 +43,12 @@ class ViewUser extends ViewRecord
         return [
             'user' => $user,
             'messages' => $this->conversationMessages($user),
-            'assignedAdmin' => $user->assigned_admin_id ? Admin::find($user->assigned_admin_id) : null,
+            'recentCampaigns' => $this->recentCampaigns($user),
+            'facts' => [
+                'Friends invited' => number_format($user->referrals()->count()),
+                'Invited by' => $user->referredBy?->first_name ?: '—',
+                'Looked after by' => $user->assigned_admin_id ? (Admin::find($user->assigned_admin_id)?->name ?? '—') : 'Anyone',
+            ],
         ];
     }
 
@@ -43,51 +57,19 @@ class ViewUser extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('manage_contact')->label('Preferences & support')->icon('heroicon-o-adjustments-horizontal')
+            Action::make('manage_contact')->label('Edit')->icon('heroicon-o-adjustments-horizontal')
                 ->visible(fn () => ! auth()->user()->isViewer())->fillForm(fn () => $this->record->toArray())
                 ->schema([
-                    Toggle::make('marketing_subscribed')->label('Receives promotions'),
-                    Select::make('preferred_language')->options(['en' => 'English', 'am' => 'Amharic']),
-                    Select::make('topics')->multiple()->options(['general' => 'General', 'matches' => 'Matches', 'offers' => 'Offers', 'news' => 'News']),
-                    TextInput::make('daily_message_limit')->numeric()->minValue(1)->maxValue(9)->required(),
-                    Select::make('support_status')->options(['open' => 'Needs reply', 'pending' => 'Waiting', 'closed' => 'Resolved'])->required(),
-                    Select::make('assigned_admin_id')->label('Assigned to')->options(fn () => Admin::pluck('name', 'id')),
-                    Textarea::make('support_note')->label('Internal note')->maxLength(4000),
+                    Toggle::make('marketing_subscribed')->label('Gets promotions'),
+                    Select::make('topics')->label('Interested in')->multiple()->options(['general' => 'General', 'matches' => 'Matches', 'offers' => 'Offers', 'news' => 'News']),
+                    TextInput::make('daily_message_limit')->label('Most promotions per day')->numeric()->integer()->minValue(1)->maxValue(ContactPolicy::MAX_DAILY_LIMIT)->required(),
+                    Select::make('support_status')->label('Chat')->options(['open' => 'Needs a reply', 'pending' => 'Waiting', 'closed' => 'Done'])->required(),
+                    Select::make('assigned_admin_id')->label('Looked after by')->placeholder('Anyone')->options(fn () => Admin::pluck('name', 'id')),
+                    Textarea::make('support_note')->label('Team note')->maxLength(4000),
                 ])->action(function (array $data) {
                     abort_if(auth()->user()->isViewer(), 403);
                     $this->record->update($data);
                     app(AuditLogger::class)->log('contact.updated', $this->record, ['fields' => array_keys($data)]);
-                }),
-            Action::make('send_message')
-                ->label('Send message')
-                ->icon('heroicon-o-chat-bubble-left-ellipsis')
-                ->visible(fn (): bool => auth()->user()->can('message', $this->record))
-                ->schema([
-                    Textarea::make('text')
-                        ->label('Message')
-                        ->rows(4)
-                        ->required()
-                        ->maxLength(4000)
-                        ->helperText('Sent from the FIFA Bot on the interactive queue.'),
-                ])
-                ->action(function (array $data): void {
-                    if ($this->record->blocked_bot) {
-                        Notification::make()
-                            ->title('This user has blocked the bot — the message cannot be delivered.')
-                            ->warning()
-                            ->send();
-
-                        return;
-                    }
-
-                    abort_unless(auth()->user()->can('message', $this->record), 403);
-                    app(DirectMessages::class)->queue($this->record->id, auth()->id(), $data['text']);
-
-                    app(AuditLogger::class)->log('direct_message.queued', $this->record, [
-                        'length' => mb_strlen($data['text']),
-                    ]);
-
-                    Notification::make()->title('Message queued for delivery')->success()->send();
                 }),
         ];
     }
