@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Services\Telegram;
 
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redis;
+use Illuminate\Support\Sleep;
 
 /**
  * Production Telegram Bot API client. The bot token appears only in the
@@ -16,6 +18,13 @@ use Illuminate\Support\Facades\Redis;
 final class HttpTelegramClient implements TelegramClient
 {
     private const TIMEOUT_SECONDS = 15;
+
+    private const CONNECT_ATTEMPTS = 3;
+
+    private const CONNECT_RETRY_DELAY_MS = 200;
+
+    /** cURL: 6 DNS, 7 connect, 35 TLS handshake. All fail before the request is sent. */
+    private const UNSENT_CURL_ERRORS = [6, 7, 35];
 
     public function __construct(
         private readonly string $token,
@@ -138,32 +147,23 @@ final class HttpTelegramClient implements TelegramClient
     {
         $url = "{$this->baseUrl}/bot{$this->token}/{$method}";
 
-        try {
-            $pending = Http::timeout(self::TIMEOUT_SECONDS);
+        for ($attempt = 1; ; $attempt++) {
+            try {
+                $response = $this->send($url, $params, $uploadField, $uploadPath, forceIpv4: $attempt > 1);
+                break;
+            } catch (ConnectionException $e) {
+                if ($attempt < self::CONNECT_ATTEMPTS && $this->failedBeforeSending($e)) {
+                    Sleep::for(self::CONNECT_RETRY_DELAY_MS * $attempt)->milliseconds();
 
-            if ($uploadField !== null && $uploadPath !== null) {
-                // Multipart: JSON-ish params must be encoded as strings.
-                $multipartParams = array_map(
-                    fn ($v) => is_array($v) ? json_encode($v) : $v,
-                    $params,
-                );
-                $upload = fopen($uploadPath, 'rb');
-                try {
-                    $response = $pending->attach($uploadField, $upload, basename($uploadPath))->post($url, $multipartParams);
-                } finally {
-                    if (is_resource($upload)) {
-                        fclose($upload);
-                    }
+                    continue;
                 }
-            } else {
-                $response = $pending->post($url, $params);
-            }
-        } catch (ConnectionException $e) {
-            $description = $this->scrub($e->getMessage());
-            Log::warning('telegram.api.network_error', ['method' => $method, 'error' => $description]);
-            $this->recordLastError($method, null, $description);
 
-            return TelegramResponse::networkFailure($description);
+                $description = $this->scrub($e->getMessage());
+                Log::warning('telegram.api.network_error', ['method' => $method, 'error' => $description]);
+                $this->recordLastError($method, null, $description);
+
+                return TelegramResponse::networkFailure($description);
+            }
         }
 
         $json = $response->json();
@@ -197,6 +197,41 @@ final class HttpTelegramClient implements TelegramClient
         }
 
         return TelegramResponse::failure($errorCode, $description, $retryAfter !== null ? (int) $retryAfter : null);
+    }
+
+    /** Retries go over IPv4: Telegram's IPv6 endpoint resets some TLS handshakes. */
+    private function send(string $url, array $params, ?string $uploadField, ?string $uploadPath, bool $forceIpv4): Response
+    {
+        $pending = Http::timeout(self::TIMEOUT_SECONDS);
+
+        if ($forceIpv4) {
+            $pending->withOptions(['force_ip_resolve' => 'v4']);
+        }
+
+        if ($uploadField === null || $uploadPath === null) {
+            return $pending->post($url, $params);
+        }
+
+        // Multipart: JSON-ish params must be encoded as strings.
+        $multipartParams = array_map(
+            fn ($v) => is_array($v) ? json_encode($v) : $v,
+            $params,
+        );
+        $upload = fopen($uploadPath, 'rb');
+        try {
+            return $pending->attach($uploadField, $upload, basename($uploadPath))->post($url, $multipartParams);
+        } finally {
+            if (is_resource($upload)) {
+                fclose($upload);
+            }
+        }
+    }
+
+    /** Timeouts and mid-request drops are excluded: Telegram may have delivered those. */
+    private function failedBeforeSending(ConnectionException $e): bool
+    {
+        return preg_match('/cURL error (\d+)/', $e->getMessage(), $match) === 1
+            && in_array((int) $match[1], self::UNSENT_CURL_ERRORS, true);
     }
 
     /** Admin-visible health breadcrumb (spec §13); always secret-free. */
