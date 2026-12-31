@@ -253,3 +253,9 @@ each batch ends with green tests, a batch report, and a stop for user review.
 - A retried first Start counts the tracking link, the inviter and the welcome journey once.
 - `available_at` is added by its own migration; the two December migrations work in either order.
 - Tests: **513 passed**.
+
+### 2026-12-29 — Replies no longer lost to dropped Telegram connections
+- `HttpTelegramClient` retries failed DNS, connect and TLS handshakes (cURL 6, 7, 35) up to three
+  times, over IPv4. From Laravel Cloud, 8 of 80 IPv6 handshakes were reset; IPv4 had none in 40.
+  Timeouts and mid-request drops are not retried, because Telegram may have delivered those.
+- Together with the Start reply recovery above: **517 passed**.
